@@ -51,7 +51,7 @@ const FOOTER_EDGE_H = 4;
  * Scroll to the spot, read/copy the number, paste in chat.
  * Set to `false` (or remove) when placement is done.
  */
-const DEBUG_PATH_STATIONS = true;
+const DEBUG_PATH_STATIONS = false;
 
 /**
  * How much sideways / uphill arc length advances the scroll seek key.
