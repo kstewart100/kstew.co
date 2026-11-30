@@ -69,8 +69,9 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
     </>
   );
 
+  // Corner radius in cqi so it tracks card width the same way the SVG outline (viewBox units) does.
   const shellClass =
-    '[container-type:inline-size] relative block h-full w-full rounded-[21px] shadow-[0px_13.5px_36px_-6px_rgba(19,27,61,0.14)] outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375]';
+    '[container-type:inline-size] relative block h-full w-full rounded-[3.11cqi] shadow-[0px_13.5px_36px_-6px_rgba(19,27,61,0.14)] outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375]';
 
   if (card.kind === 'about' || !card.href) {
     return <div className={shellClass}>{layers}</div>;
@@ -201,9 +202,9 @@ function borderProgressForFill(f: number): number {
   return (atSide + side + (corner + bottom) * t) / total;
 }
 
-/** ~36px pad / 675 card ≈ 5.3cqi; gap ~40/675 ≈ 6cqi. Border stays 4px like Figma. */
+/** ~36px pad / 675 card ≈ 5.3cqi; gap ~40/675 ≈ 6cqi; radius 21/675 ≈ 3.11cqi. Border stays 4px like Figma. */
 const BASE =
-  'flex h-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[21px] border-[4px] p-[5.3cqi]';
+  'flex h-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[5.3cqi]';
 
 function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolean }) {
   // Fill overlay is aria-hidden; keep it non-semantic so headings aren't duplicated.
