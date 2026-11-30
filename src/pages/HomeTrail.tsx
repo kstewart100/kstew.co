@@ -4,6 +4,7 @@ import { motion, useMotionValue, type MotionValue } from 'framer-motion';
 
 import { Topo } from '../components/trail/Topo';
 import { Trail, type Edges } from '../components/trail/Trail';
+import { TRIP_LABEL_CLASS } from '../components/trail/trips';
 import { useScrollTick } from '../components/trail/useScrollTick';
 
 const EMAIL = 'hello@kstew.co';
@@ -102,7 +103,8 @@ export function HomeTrail() {
             <span
               ref={startRef}
               aria-hidden="true"
-              className="relative z-[25] ml-[0.04em] inline-block h-[0.2em] w-[0.2em] rounded-full border-[0.035em] border-white bg-lime"
+              data-departed="false"
+              className="relative z-[25] ml-[0.04em] inline-block size-[0.14em] box-border border-[0.025em] border-transparent bg-cobalt data-[departed=true]:border-cobalt data-[departed=true]:bg-paper"
             />
           </span>
           <span className="self-end sm:self-auto">Explore.</span>
@@ -116,12 +118,12 @@ export function HomeTrail() {
         />
       </header>
 
-      <section className="relative overflow-visible bg-paper" aria-label="Work">
+      <section className="relative z-10 overflow-visible bg-paper" aria-label="Work">
         <Topo />
         <Trail edges={edges} />
       </section>
 
-      <footer ref={footerRef} className="relative bg-cobalt px-6 pb-16 pt-24 text-paper md:pt-[120px]">
+      <footer ref={footerRef} className="relative z-0 overflow-visible bg-cobalt px-6 pb-16 pt-24 text-paper md:pt-[120px]">
         <EdgeStroke fill={footerFill} origin={footerOrigin} className="top-0" />
         <div className="mx-auto flex max-w-[1152px] flex-col gap-10">
           <h2 className="text-[clamp(64px,8vw,120px)] font-semibold leading-[0.95] tracking-[-0.04em]">
@@ -163,7 +165,7 @@ export function HomeTrail() {
                 className="h-10 w-10 shrink-0"
                 decoding="async"
               />
-              <p className="text-sm leading-[1.6]">
+              <p className={TRIP_LABEL_CLASS}>
                 Made with care across California, New Zealand, and many other places with support
                 from excellent friends.
               </p>
@@ -178,7 +180,7 @@ export function HomeTrail() {
   );
 }
 
-/** Edge stroke that fills lime outward from where the trail meets it, driven by scroll. */
+/** Edge stroke that fills cobalt outward from where the trail meets it, driven by scroll. */
 const EdgeStroke = React.forwardRef<
   HTMLDivElement,
   {
@@ -191,9 +193,9 @@ const EdgeStroke = React.forwardRef<
     <div
       ref={ref}
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-x-0 h-1 bg-cobalt-bright ${className}`}
+      className={`pointer-events-none absolute inset-x-0 h-1 bg-mist/60 ${className}`}
     >
-      <motion.div style={{ scaleX: fill, originX: origin }} className="h-full w-full bg-lime" />
+      <motion.div style={{ scaleX: fill, originX: origin }} className="h-full w-full bg-cobalt" />
     </div>
   );
 });

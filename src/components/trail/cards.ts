@@ -13,11 +13,11 @@ export type TrailCardData = {
   top: number;
   width: number;
   height: number;
-  /** @deprecated Fill now uses pointer screen Y vs the card box; kept for debug compare. */
+  /** @deprecated Desktop fill uses farthest path Y vs the card box; kept for debug compare. */
   fillStartY: number;
 };
 
-/** Shared card fill: pointer/marker Y through [startY, endY] (usually card top→bottom). */
+/** Shared card fill: marker Y (or farthest-down path Y) through [startY, endY]. */
 export function cardFillProgress(markerY: number, startY: number, endY: number): number {
   return Math.min(Math.max((markerY - startY) / (endY - startY || 1), 0), 1);
 }
@@ -99,7 +99,7 @@ export const TRAIL_CARDS: TrailCardData[] = [
   {
     id: 'about',
     kind: 'about',
-    left: 599,
+    left: 420,
     top: 2429,
     width: 675,
     height: 375,
@@ -122,5 +122,6 @@ export const TRAIL_CARDS: TrailCardData[] = [
 
 /** Finish waypoint in Route-frame coordinates (start is the Get out. period). */
 export const WAYPOINTS = {
-  finish: { x: 416, y: 4052 },
+  /** Matches path end / Sandfly Point (MILFORD_PATH_D last point ≈ 411, 4040). */
+  finish: { x: 411, y: 4040 },
 };

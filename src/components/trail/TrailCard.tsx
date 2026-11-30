@@ -10,22 +10,23 @@ const CARD_H = 375;
 const CORNER_R = 21;
 const BORDER = 4;
 
-/** Lime halves: top midpoint → left/right → meet at bottom midpoint. */
+/** Cobalt outline halves: top midpoint → left/right → meet at bottom midpoint. */
 const { left: BORDER_LEFT, right: BORDER_RIGHT } = cardBorderHalves();
 /** Path-length fractions keyed to fill Y so stroke tips stay level with the fill. */
 const BORDER_SEGMENTS = borderHalfSegments();
 
 /**
- * A card beside the Milford spine. A cobalt copy sits over it, clipped from the bottom;
- * fill (0–1) tracks the trail pointer's center Y through the card (top → bottom).
- * Lime strokes run from the top midpoint to both side edges, then descend with the fill
+ * A card beside the Milford spine. Starts cobalt; a paper copy sits over it, clipped from
+ * the bottom. Fill (0–1) tracks how far down the path the marker has reached through the
+ * card (farthest Y along the path so far — uphill snakes don't flutter the edge back up).
+ * Cobalt strokes run from the top midpoint to both side edges, then descend with the fill
  * so each tip stays on the fill line and meets at the bottom midpoint when fill completes.
  *
  * Type and padding use container query units so they scale with the artboard-sized box
  * (675×375 in Figma) instead of overflowing at narrower viewports.
  */
 export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionValue<number> }) {
-  // Hold cobalt fill until lime has reached both side edges, then descend together.
+  // Hold paper fill until the cobalt outline has reached both side edges, then descend together.
   const clipPath = useTransform(fill, (f) => {
     const v = visualFillForPointer(f);
     return `inset(0 0 ${(1 - v) * 100}% 0)`;
@@ -34,13 +35,14 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
 
   const layers = (
     <>
-      <div className={`${BASE} border-cobalt bg-paper text-cobalt`}>
+      {/* Transparent CSS border keeps layout; the SVG hike stroke is the only outline. */}
+      <div className={`${BASE} border-transparent bg-cobalt text-paper`}>
         <CardContent card={card} inverted={false} />
       </div>
       <motion.div
         aria-hidden="true"
         style={{ clipPath }}
-        className={`${BASE} absolute inset-0 border-cobalt bg-cobalt text-paper`}
+        className={`${BASE} absolute inset-0 border-transparent bg-paper text-cobalt`}
       >
         <CardContent card={card} inverted />
       </motion.div>
@@ -54,7 +56,7 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
           <motion.path
             key={d}
             d={d}
-            stroke="#D7F25A"
+            stroke="#2F48D8"
             strokeWidth={BORDER + 1}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -68,7 +70,7 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
   );
 
   const shellClass =
-    '[container-type:inline-size] relative block h-full w-full rounded-[21px] shadow-[0px_13.5px_36px_-6px_rgba(19,27,61,0.14)] outline-none focus-visible:ring-4 focus-visible:ring-lime focus-visible:ring-offset-4 focus-visible:ring-offset-mist max-md:aspect-[675/375]';
+    '[container-type:inline-size] relative block h-full w-full rounded-[21px] shadow-[0px_13.5px_36px_-6px_rgba(19,27,61,0.14)] outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375]';
 
   if (card.kind === 'about' || !card.href) {
     return <div className={shellClass}>{layers}</div>;
@@ -150,14 +152,14 @@ function borderHalfSegments() {
   };
 }
 
-/** Pointer progress through the top band used to run lime out to the side edges. */
+/** Pointer progress through the top band used to run the outline out to the side edges. */
 function edgeBand(): number {
   const { T, r } = BORDER_SEGMENTS;
   return (T + r) / CARD_H;
 }
 
 /**
- * Cobalt fill stays at 0 while lime runs to the side edges; once the pointer
+ * Paper fill stays at 0 while the cobalt outline runs to the side edges; once the pointer
  * clears that band, fill resumes at the side-top level (equal to `f`) so the
  * fill line and stroke tips start descending together.
  */
@@ -167,7 +169,7 @@ function visualFillForPointer(f: number): number {
 }
 
 /**
- * Phase 1 (pointer in top band): lime runs top midpoint → both side edges.
+ * Phase 1 (pointer in top band): cobalt outline runs top midpoint → both side edges.
  * Phase 2: tips descend with the visual fill line, meeting at the bottom midpoint.
  */
 function borderProgressForFill(f: number): number {
@@ -180,7 +182,7 @@ function borderProgressForFill(f: number): number {
   const sideTop = T + r;
   const sideBot = B - r;
 
-  // Phase 1 — reach the side edges before any cobalt fill.
+  // Phase 1 — reach the side edges before any paper fill.
   if (f <= edge) {
     return (atSide * (f / edge)) / total;
   }
@@ -239,7 +241,7 @@ function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolea
       {card.linkLabel ? (
         <p
           className={`shrink-0 text-[length:4cqi] font-medium leading-[1.35] ${
-            inverted ? 'text-paper' : 'text-cobalt'
+            inverted ? 'text-cobalt' : 'text-paper'
           }`}
         >
           {card.linkLabel}{' '}
