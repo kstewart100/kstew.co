@@ -5,6 +5,8 @@ interface PageMetaProps {
   description: string;
   url: string;
   image: string;
+  /** Optional robots directive, e.g. "noindex, nofollow" for preview routes. */
+  robots?: string;
 }
 
 function upsertMeta(
@@ -57,7 +59,7 @@ function upsertLink(rel: string, href: string): () => void {
   };
 }
 
-export function PageMeta({ title, description, url, image }: PageMetaProps) {
+export function PageMeta({ title, description, url, image, robots }: PageMetaProps) {
   useEffect(() => {
     const previousTitle = document.title;
     document.title = title;
@@ -76,11 +78,15 @@ export function PageMeta({ title, description, url, image }: PageMetaProps) {
       upsertLink('canonical', url),
     ];
 
+    if (robots) {
+      cleanups.push(upsertMeta('name', 'robots', robots));
+    }
+
     return () => {
       document.title = previousTitle;
       cleanups.forEach((cleanup) => cleanup());
     };
-  }, [title, description, url, image]);
+  }, [title, description, url, image, robots]);
 
   return null;
 }

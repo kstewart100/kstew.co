@@ -1,5 +1,5 @@
 /* --- MANAGED FONT IMPORTS START (do not edit manually) --- */
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;900&family=Inconsolata:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800;900&family=Inconsolata:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap');
 /* --- MANAGED FONT IMPORTS END --- */
 
 /* @import url() FONT IMPORTS MUST ALWAYS BE AT THE VERY TOP OF THIS FILE, ABOVE THE TAILWIND IMPORTS — DO NOT DELETE THIS COMMENT */
@@ -276,6 +276,24 @@ body {
   --header-ink: var(--color-text-primary);
   --header-badge-fill: var(--color-blue-800);
   --header-badge-stroke: var(--color-white);
+}
+
+/* Trail homepage nav — cobalt veil tracks hero scroll (same progress model as .site-header) */
+.home-trail__nav {
+  --nav-veil: 0;
+  background-color: color-mix(
+    in srgb,
+    #2f48d8 calc(var(--nav-veil) * 94%),
+    transparent
+  );
+  -webkit-backdrop-filter: blur(calc(var(--nav-veil) * 12px));
+  backdrop-filter: blur(calc(var(--nav-veil) * 12px));
+  box-shadow: 0 8px 24px -12px
+    color-mix(
+      in srgb,
+      rgba(19, 27, 61, 0.4) calc(var(--nav-veil) * 100%),
+      transparent
+    );
 }
 
 /* Material 3 filled button (small / default)

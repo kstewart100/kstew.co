@@ -9,6 +9,7 @@ import {
   getCaseStudyByPath,
 } from './data/caseStudies';
 import { Home } from './pages/Home';
+import { HomeTrail } from './pages/HomeTrail';
 import { ExpertScheduling } from './pages/ExpertScheduling';
 import { ConversionGoalUpdates } from './pages/ConversionGoalUpdates';
 import { FlexibleLiftConfidence } from './pages/FlexibleLiftConfidence';
@@ -52,6 +53,18 @@ function RoutePreviewMeta() {
     );
   }
 
+  if (pathname === '/v2') {
+    return (
+      <PageMeta
+        title={`${DEFAULT_PAGE_TITLE} (preview)`}
+        description={SITE_DESCRIPTION}
+        url={`${SITE_URL}/v2`}
+        image={absoluteUrl('/og-image.png?v=3')}
+        robots="noindex, nofollow"
+      />
+    );
+  }
+
   return (
     <PageMeta
       title={`Page not found — Kyle Stewart`}
@@ -63,15 +76,19 @@ function RoutePreviewMeta() {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
+  const hideSiteHeader = pathname === '/v2';
+
   return (
     <>
       <ScrollToTop />
       <RoutePreviewMeta />
       <Analytics />
-      <Header />
+      {!hideSiteHeader && <Header />}
       <PageTransition>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/v2" element={<HomeTrail />} />
           <Route path="/expert-scheduling" element={<ExpertScheduling />} />
           <Route path="/conversion-goal-updates" element={<ConversionGoalUpdates />} />
           <Route path="/flexible-lift-confidence" element={<FlexibleLiftConfidence />} />
