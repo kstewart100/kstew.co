@@ -6,6 +6,15 @@
 
 export type TripLabelSide = 'left' | 'right';
 
+/** Material Symbol files in `/images/trail/icons/`. */
+export type TripIconName =
+  | 'boat'
+  | 'trail-sign'
+  | 'hut'
+  | 'mountain'
+  | 'sunny'
+  | 'waves';
+
 /** Photo layout in Route-frame coordinates (1939.2 × 4052). */
 export type TrailPhoto = {
   id: string;
@@ -32,6 +41,8 @@ export type TripMarker = {
   photo: string;
   /** Cobalt path dot. Default true; set false to keep the placard only. */
   dot?: boolean;
+  /** Material story icons shown in the placard (path-adjacent first). */
+  icons: TripIconName[];
 };
 
 /**
@@ -64,6 +75,7 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
     side: 'right',
     photo: 'boat',
     dot: false,
+    icons: ['boat'],
   },
   {
     id: 'glade',
@@ -71,6 +83,7 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
     body: 'The start of the hike.',
     side: 'right',
     photo: 'glade',
+    icons: ['trail-sign'],
   },
   {
     id: 'clinton',
@@ -79,12 +92,14 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
     titleBreak: false,
     side: 'right',
     photo: 'clinton',
+    icons: ['hut'],
   },
   {
     id: 'mintaro',
     title: 'Night 2 at Mintaro Hut.',
     side: 'left',
     photo: 'mintaro',
+    icons: ['hut'],
   },
   {
     id: 'mackinnon',
@@ -92,6 +107,7 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
     body: '1,154 m. Gorgeous views!',
     side: 'left',
     photo: 'mackinnon',
+    icons: ['mountain'],
   },
   {
     id: 'dumpling',
@@ -99,6 +115,7 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
     body: 'The rain started to come in.',
     side: 'left',
     photo: 'dumpling',
+    icons: ['hut'],
   },
   {
     id: 'waterfalls',
@@ -106,6 +123,7 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
     side: 'right',
     photo: 'waterfalls',
     dot: false,
+    icons: ['sunny'],
   },
   {
     id: 'sandfly',
@@ -113,6 +131,7 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
     body: 'Clear skies, pumping waterfalls.',
     side: 'right',
     photo: 'sandfly',
+    icons: ['waves'],
   },
 ];
 
@@ -124,7 +143,11 @@ export const TRIP_LABEL_CLASS = 'text-sm leading-[1.6]';
  * Width hugs content (no clamp) so titles/bodies never truncate.
  */
 export const TRIP_CARD_CLASS =
-  'w-max max-w-[15.5rem] rounded-[12px] bg-paper px-3 py-2 text-cobalt shadow-[0px_8px_12px_rgba(19,27,61,0.14)]';
+  'inline-flex w-max max-w-[15.5rem] items-start gap-2 rounded-[12px] bg-paper px-3 py-2 text-cobalt shadow-[0px_8px_12px_rgba(19,27,61,0.14)]';
+
+export function tripIconSrc(name: TripIconName): string {
+  return `/images/trail/icons/${name}.svg`;
+}
 
 export function trailPhotoById(id: string): TrailPhoto | undefined {
   return TRAIL_PHOTOS.find((p) => p.id === id);

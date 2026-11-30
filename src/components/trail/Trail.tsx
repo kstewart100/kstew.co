@@ -26,6 +26,7 @@ import {
   TRIP_CARD_CLASS,
   TRIP_LABEL_CLASS,
 } from './trips';
+import { TripIcons } from './TripIcon';
 import { useScrollTick } from './useScrollTick';
 
 /** Path distance past the hero edge while that edge blooms cobalt. */
@@ -696,7 +697,9 @@ export function Trail({ edges }: { edges: Edges }) {
                     ) : null}
                     <span
                       className={`${TRIP_LABEL_CLASS} ${TRIP_CARD_CLASS} absolute top-1/2 -translate-y-1/2 max-md:hidden ${
-                        labelOnLeft ? 'right-full text-right' : 'left-full text-left'
+                        labelOnLeft
+                          ? 'right-full flex-row-reverse text-right'
+                          : 'left-full flex-row text-left'
                       }`}
                       style={
                         labelOnLeft
@@ -704,19 +707,22 @@ export function Trail({ edges }: { edges: Edges }) {
                           : { marginLeft: labelGap }
                       }
                     >
-                      {marker.title ? (
-                        <span className="font-bold">{marker.title}</span>
-                      ) : null}
-                      {marker.title && marker.body ? (
-                        marker.titleBreak === false ? (
-                          ' '
-                        ) : (
-                          <br />
-                        )
-                      ) : null}
-                      {marker.body ? (
-                        <span className="font-normal">{marker.body}</span>
-                      ) : null}
+                      <TripIcons names={marker.icons} />
+                      <span className="min-w-0">
+                        {marker.title ? (
+                          <span className="font-bold">{marker.title}</span>
+                        ) : null}
+                        {marker.title && marker.body ? (
+                          marker.titleBreak === false ? (
+                            ' '
+                          ) : (
+                            <br />
+                          )
+                        ) : null}
+                        {marker.body ? (
+                          <span className="font-normal">{marker.body}</span>
+                        ) : null}
+                      </span>
                     </span>
                   </motion.div>
                 </motion.div>
