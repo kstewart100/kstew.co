@@ -43,15 +43,16 @@ export default {
         'color-status-final-bg': 'var(--color-status-final-bg)',
         'color-status-final-border': 'var(--color-status-final-border)',
         'color-status-final-text': 'var(--color-status-final-text)',
-        /* Trail homepage (/v2) palette */
+        /* Trail homepage (/v2) palette — warm neutrals (paper + mist), cool accents */
         paper: '#f4efe6',
         cobalt: '#2f48d8',
         'cobalt-bright': '#1f5fe0',
         navy: '#0b3b8c',
         ink: '#131b3d',
         lime: '#d7f25a',
-        mist: '#e6eeff',
-        snow: '#faf8f6',
+        /* Warm mist, a step below paper so edge tracks / focus rings still read */
+        mist: '#e5ddd0',
+        snow: '#f4efe6',
       },
     },
   },

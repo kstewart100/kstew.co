@@ -5,7 +5,6 @@ export type TrailCardData = {
   title?: string;
   stat?: string;
   outcome?: string;
-  tags?: string[];
   linkLabel?: string;
   href?: string;
   /** Figma Route-frame position (artboard 1939.2 × 4052). */
@@ -110,7 +109,6 @@ export const TRAIL_CARDS: TrailCardData[] = [
     kind: 'work',
     logo: 'side',
     title: 'Experiments, tools, and community work',
-    tags: ['Meetups', 'Career assistant', 'Skills library', 'Writing'],
     linkLabel: 'See all projects',
     left: 155,
     top: 3232,

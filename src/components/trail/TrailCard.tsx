@@ -15,12 +15,14 @@ const { left: BORDER_LEFT, right: BORDER_RIGHT } = cardBorderHalves();
 /** Path-length fractions keyed to fill Y so stroke tips stay level with the fill. */
 const BORDER_SEGMENTS = borderHalfSegments();
 
+/** Soft elev: blur = 2× Y; opacity softens as the surface rises. */
+const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
+
 /**
  * A card beside the Milford spine. Starts cobalt; a paper copy sits over it, clipped from
  * the bottom. Fill (0–1) tracks how far down the path the marker has reached through the
- * card (farthest Y along the path so far — uphill snakes don't flutter the edge back up).
- * Cobalt strokes run from the top midpoint to both side edges, then descend with the fill
- * so each tip stays on the fill line and meets at the bottom midpoint when fill completes.
+ * card. Cobalt strokes run from the top midpoint to both side edges, then descend with the
+ * fill so each tip stays on the fill line.
  *
  * Type and padding use container query units so they scale with the artboard-sized box
  * (675×375 in Figma) instead of overflowing at narrower viewports.
@@ -69,9 +71,8 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
     </>
   );
 
-  // Corner radius in cqi so it tracks card width the same way the SVG outline (viewBox units) does.
-  const shellClass =
-    '[container-type:inline-size] relative block h-full w-full rounded-[3.11cqi] shadow-[0px_13.5px_36px_-6px_rgba(19,27,61,0.14)] outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375]';
+  // Corner radius in cqi so it tracks card width the same way the SVG outline does.
+  const shellClass = `[container-type:inline-size] relative block h-full w-full rounded-[3.11cqi] ${ELEV_SHADOW} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375]`;
 
   if (card.kind === 'about' || !card.href) {
     return <div className={shellClass}>{layers}</div>;
@@ -202,9 +203,12 @@ function borderProgressForFill(f: number): number {
   return (atSide + side + (corner + bottom) * t) / total;
 }
 
-/** ~36px pad / 675 card ≈ 5.3cqi; gap ~40/675 ≈ 6cqi; radius 21/675 ≈ 3.11cqi. Border stays 4px like Figma. */
+/**
+ * Outer padding ≥ inner gap (both 6cqi). Related title stack stays tighter (2.4cqi).
+ * Radius 21/675 ≈ 3.11cqi. Border stays 4px like Figma.
+ */
 const BASE =
-  'flex h-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[5.3cqi]';
+  'flex h-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[6cqi]';
 
 function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolean }) {
   // Fill overlay is aria-hidden; keep it non-semantic so headings aren't duplicated.
@@ -226,18 +230,6 @@ function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolea
         <Title className="text-[length:5.1cqi] font-semibold leading-[1.12] tracking-[-0.02em]">
           {card.title}
         </Title>
-        {card.tags && (
-          <ul className="flex flex-wrap gap-[0.9cqi]">
-            {card.tags.map((t) => (
-              <li
-                key={t}
-                className="whitespace-nowrap rounded-full border border-current px-[1.5cqi] py-[0.6cqi] text-[length:3.75cqi] leading-none"
-              >
-                {t}
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
       {card.linkLabel ? (
         <p

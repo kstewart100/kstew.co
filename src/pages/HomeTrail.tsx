@@ -64,7 +64,7 @@ export function HomeTrail() {
         className="home-trail__nav sticky top-0 z-50 flex h-[4.5rem] items-center"
         style={{ '--nav-veil': 0 } as React.CSSProperties}
       >
-        <div className="container mx-auto grid max-w-6xl w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-6 md:gap-4 md:px-12">
+        <div className="container mx-auto grid max-w-6xl w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-6 md:px-12">
           <Link
             to="/v2"
             aria-label="Kyle Stewart, home"
@@ -72,14 +72,14 @@ export function HomeTrail() {
           >
             <TrailKBadge />
           </Link>
-          <p className="min-w-0 truncate text-center font-mono text-sm font-medium leading-none tracking-[-0.01em] text-snow md:text-base">
+          <p className="min-w-0 truncate text-center font-mono text-base font-medium leading-none tracking-[-0.01em] text-snow">
             <span className="md:hidden">Kyle Stewart</span>
             <span className="hidden md:inline">{TAGLINE}</span>
           </p>
           <div className="justify-self-end">
             <a
               href={contactHref}
-              className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-lime px-[18px] text-[13.5px] font-medium leading-none tracking-[0.02em] text-ink transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-[#e2f77f] active:scale-[0.97]"
+              className="inline-flex items-center whitespace-nowrap rounded-full bg-paper px-6 py-3 text-base font-medium leading-none tracking-[0.02em] text-ink transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:opacity-90 active:scale-[0.97]"
             >
               Contact me
             </a>
@@ -123,7 +123,7 @@ export function HomeTrail() {
         <Trail edges={edges} />
       </section>
 
-      <footer ref={footerRef} className="relative z-0 overflow-visible bg-cobalt px-6 pb-16 pt-24 text-paper md:pt-[120px]">
+      <footer ref={footerRef} className="relative z-0 overflow-visible bg-cobalt px-6 py-16 text-paper">
         <EdgeStroke fill={footerFill} origin={footerOrigin} className="top-0" />
         <div className="mx-auto flex max-w-[1152px] flex-col gap-10">
           <h2 className="text-[clamp(64px,8vw,120px)] font-semibold leading-[0.95] tracking-[-0.04em]">
@@ -132,7 +132,7 @@ export function HomeTrail() {
           <div className="flex flex-wrap gap-4">
             <a
               href={contactHref}
-              className="whitespace-nowrap rounded-full bg-lime px-6 py-3.5 text-base font-medium leading-[1.3] text-ink transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-[#e2f77f] active:scale-[0.97]"
+              className="whitespace-nowrap rounded-full bg-paper px-7 py-3.5 text-base font-medium leading-[1.3] text-ink transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:opacity-90 active:scale-[0.97]"
             >
               Contact me
             </a>
@@ -140,10 +140,17 @@ export function HomeTrail() {
               href={LINKEDIN_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-paper px-6 py-3.5 text-base font-medium leading-[1.3] text-paper transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-paper/10 active:scale-[0.97]"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-paper px-7 py-3.5 text-base font-medium leading-[1.3] text-paper transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-paper/10 active:scale-[0.97]"
             >
               LinkedIn
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 18 18"
+                fill="none"
+                aria-hidden="true"
+                className="opacity-75"
+              >
                 <path
                   d="M5.25 12.75L12.75 5.25M6 5.25h6.75V12"
                   stroke="currentColor"
@@ -162,7 +169,7 @@ export function HomeTrail() {
                 alt=""
                 width={40}
                 height={40}
-                className="h-10 w-10 shrink-0"
+                className="h-10 w-10 shrink-0 opacity-75"
                 decoding="async"
               />
               <p className={TRIP_LABEL_CLASS}>
@@ -170,7 +177,7 @@ export function HomeTrail() {
                 from excellent friends.
               </p>
             </div>
-            <p className="font-mono text-[13px] leading-[1.05] opacity-75">
+            <p className="font-mono text-sm leading-[1.05] opacity-75">
               © Kyle Stewart 2026 · All rights reserved.
             </p>
           </div>

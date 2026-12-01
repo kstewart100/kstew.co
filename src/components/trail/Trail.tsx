@@ -24,7 +24,6 @@ import {
   trailPhotoById,
   TRAIL_TRIP_MARKERS,
   TRIP_CARD_CLASS,
-  TRIP_LABEL_CLASS,
 } from './trips';
 import { TripIcons } from './TripIcon';
 import { useScrollTick } from './useScrollTick';
@@ -582,11 +581,11 @@ export function Trail({ edges }: { edges: Edges }) {
         <button
           type="button"
           onClick={copyDebugReadout}
-          className="sticky top-[4.75rem] z-50 mx-auto mb-2 flex w-fit items-center gap-2 rounded-full bg-ink px-4 py-2 font-mono text-[12px] leading-none text-lime shadow-lg hover:bg-ink/90"
+          className="sticky top-[4.75rem] z-50 mx-auto mb-2 flex w-fit items-center gap-2 rounded-full bg-ink px-4 py-2 font-mono text-[12px] leading-none text-paper shadow-[0px_4px_8px_rgba(19,27,61,0.16)] hover:bg-ink/90"
           title="Click to copy current path point"
         >
           <span>DEBUG</span>
-          <span className="tabular-nums text-[14px] font-bold text-white">
+          <span className="tabular-nums text-[14px] font-bold text-paper">
             {debugReadout ? debugReadout.n : '—'}
           </span>
           {debugReadout && (
@@ -696,10 +695,12 @@ export function Trail({ edges }: { edges: Edges }) {
                       <span className="block size-full shrink-0 rounded-full bg-cobalt" />
                     ) : null}
                     <span
-                      className={`${TRIP_LABEL_CLASS} ${TRIP_CARD_CLASS} absolute top-1/2 -translate-y-1/2 max-md:hidden ${
-                        labelOnLeft
-                          ? 'right-full flex-row-reverse text-right'
-                          : 'left-full flex-row text-left'
+                      className={`${TRIP_CARD_CLASS} absolute top-1/2 -translate-y-1/2 text-left max-md:hidden ${
+                        labelOnLeft ? 'right-full' : 'left-full'
+                      } ${
+                        marker.title && marker.body
+                          ? 'flex-col items-start gap-[2px]'
+                          : 'flex-row items-start gap-[5px]'
                       }`}
                       style={
                         labelOnLeft
@@ -707,22 +708,27 @@ export function Trail({ edges }: { edges: Edges }) {
                           : { marginLeft: labelGap }
                       }
                     >
-                      <TripIcons names={marker.icons} />
-                      <span className="min-w-0">
-                        {marker.title ? (
-                          <span className="font-bold">{marker.title}</span>
-                        ) : null}
-                        {marker.title && marker.body ? (
-                          marker.titleBreak === false ? (
-                            ' '
-                          ) : (
-                            <br />
-                          )
-                        ) : null}
-                        {marker.body ? (
+                      {marker.title && marker.body ? (
+                        <>
+                          <span className="inline-flex items-start gap-[5px]">
+                            <TripIcons names={marker.icons} />
+                            <span className="font-bold">{marker.title}</span>
+                          </span>
                           <span className="font-normal">{marker.body}</span>
-                        ) : null}
-                      </span>
+                        </>
+                      ) : (
+                        <>
+                          <TripIcons names={marker.icons} />
+                          <span className="min-w-0">
+                            {marker.title ? (
+                              <span className="font-bold">{marker.title}</span>
+                            ) : null}
+                            {marker.body ? (
+                              <span className="font-normal">{marker.body}</span>
+                            ) : null}
+                          </span>
+                        </>
+                      )}
                     </span>
                   </motion.div>
                 </motion.div>

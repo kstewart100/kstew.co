@@ -278,7 +278,7 @@ body {
   --header-badge-stroke: var(--color-white);
 }
 
-/* Trail homepage nav — cobalt veil tracks hero scroll (same progress model as .site-header) */
+/* Trail homepage nav — cobalt veil + blur only (no shadow on the dark bar) */
 .home-trail__nav {
   --nav-veil: 0;
   background-color: color-mix(
@@ -288,12 +288,7 @@ body {
   );
   -webkit-backdrop-filter: blur(calc(var(--nav-veil) * 12px));
   backdrop-filter: blur(calc(var(--nav-veil) * 12px));
-  box-shadow: 0 8px 24px -12px
-    color-mix(
-      in srgb,
-      rgba(19, 27, 61, 0.4) calc(var(--nav-veil) * 100%),
-      transparent
-    );
+  box-shadow: none;
 }
 
 /* Material 3 filled button (small / default)

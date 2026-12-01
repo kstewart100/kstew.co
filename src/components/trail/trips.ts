@@ -30,11 +30,6 @@ export type TripMarker = {
   title?: string;
   /** Regular body line. */
   body?: string;
-  /**
-   * When both title and body are set, force a line break after the title.
-   * Default true. Set false to let title + body wrap as one flow (Clinton).
-   */
-  titleBreak?: boolean;
   /** Which side of the path-dot the label sits on. */
   side: TripLabelSide;
   /** Matches a `TrailPhoto.id`. */
@@ -87,16 +82,15 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
   },
   {
     id: 'clinton',
-    title: 'Night 1 at Clinton Hut',
+    title: 'Clinton Hut (night 1)',
     body: 'Sandflies and brilliant stars.',
-    titleBreak: false,
     side: 'right',
     photo: 'clinton',
     icons: ['hut'],
   },
   {
     id: 'mintaro',
-    title: 'Night 2 at Mintaro Hut.',
+    title: 'Mintaro Hut (night 2)',
     side: 'left',
     photo: 'mintaro',
     icons: ['hut'],
@@ -111,15 +105,15 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
   },
   {
     id: 'dumpling',
-    title: 'Night 3 at Dumpling Hut',
-    body: 'The rain started to come in.',
+    title: 'Dumpling Hut (night 3)',
+    body: 'The rain started.',
     side: 'left',
     photo: 'dumpling',
     icons: ['hut'],
   },
   {
     id: 'waterfalls',
-    body: 'The sun started to peak.',
+    body: 'The sun begin to peak.',
     side: 'right',
     photo: 'waterfalls',
     dot: false,
@@ -127,7 +121,7 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
   },
   {
     id: 'sandfly',
-    title: 'Sandfly Point at Milford Sound.',
+    title: 'Sandfly Point',
     body: 'Clear skies, pumping waterfalls.',
     side: 'right',
     photo: 'sandfly',
@@ -135,15 +129,15 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
   },
 ];
 
-/** Same type ramp as the footer “Made with care…” line (`text-sm leading-[1.6]`). */
-export const TRIP_LABEL_CLASS = 'text-sm leading-[1.6]';
+/** Same type ramp as the footer “Made with care…” line (body ≥16px). */
+export const TRIP_LABEL_CLASS = 'text-base leading-[1.6]';
 
 /**
  * Mini placard — paper/cobalt language from Figma Story Point Card.
- * Width hugs content (no clamp) so titles/bodies never truncate.
+ * Pad 12/8, type 14/1.6, elev drop-shadow Y8 blur6 @ 14%.
  */
 export const TRIP_CARD_CLASS =
-  'inline-flex w-max max-w-[15.5rem] items-start gap-2 rounded-[12px] bg-paper px-3 py-2 text-cobalt shadow-[0px_8px_12px_rgba(19,27,61,0.14)]';
+  'inline-flex w-max max-w-[15.5rem] rounded-[12px] bg-paper px-3 py-2 text-[14px] leading-[1.6] text-cobalt drop-shadow-[0px_8px_6px_rgba(19,27,61,0.14)]';
 
 export function tripIconSrc(name: TripIconName): string {
   return `/images/trail/icons/${name}.svg`;

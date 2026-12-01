@@ -6,7 +6,7 @@ export function TripIcon({ name }: { name: TripIconName }) {
   return (
     <span
       aria-hidden="true"
-      className="mt-0.5 size-[18px] shrink-0 bg-current"
+      className="size-[18px] shrink-0 bg-current"
       style={{
         WebkitMask: `url(${tripIconSrc(name)}) center / contain no-repeat`,
         mask: `url(${tripIconSrc(name)}) center / contain no-repeat`,
