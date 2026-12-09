@@ -34,7 +34,7 @@ export function CaseStudyNav() {
             outcome={next.outcome}
             href={`/${next.slug}`}
           />
-          <WorkCard label="Home" title="All case studies" href="/" />
+          <WorkCard label="Home" title="All case studies" href="/" linkLabel={null} />
         </div>
       </section>
     </CaseStudyLayout>

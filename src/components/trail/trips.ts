@@ -13,6 +13,7 @@ export type TripIconName =
   | 'hut'
   | 'mountain'
   | 'sunny'
+  | 'waterfall'
   | 'waves';
 
 /** Photo layout in Route-frame coordinates (1939.2 × 4052). */
@@ -34,11 +35,83 @@ export type TripMarker = {
   side: TripLabelSide;
   /** Matches a `TrailPhoto.id`. */
   photo: string;
+  /**
+   * Which visit along the GPS spine to anchor on (1-indexed). Default 1.
+   * Used for out-and-backs (e.g. Sutherland junction) that cross a spot twice.
+   */
+  pass?: number;
   /** Cobalt path dot. Default true; set false to keep the placard only. */
   dot?: boolean;
   /** Material story icons shown in the placard (path-adjacent first). */
   icons: TripIconName[];
 };
+
+/** Sample along the drawn hike (artboard coords + path length). */
+export type PathVisitSample = { x: number; y: number; len: number };
+
+/**
+ * Nth time the path comes nearest to (px, py). Out-and-backs (e.g.
+ * Sutherland) cross the same spot more than once; `visit` picks which.
+ */
+export function pathVisitNearest(
+  pts: PathVisitSample[],
+  px: number,
+  py: number,
+  visit = 1,
+): PathVisitSample {
+  if (!pts.length) return { x: 0, y: 0, len: 0 };
+
+  const dists = pts.map((s) => ({
+    ...s,
+    dist: (s.x - px) ** 2 + (s.y - py) ** 2,
+  }));
+  let globalMin = dists[0].dist;
+  for (const s of dists) {
+    if (s.dist < globalMin) globalMin = s.dist;
+  }
+  // Artboard units: stay near the true closest approach, not the whole zig-zag.
+  const nearR2 = Math.max(Math.sqrt(globalMin) + 20, 20) ** 2;
+
+  type Cluster = typeof dists;
+  const clusters: Cluster[] = [];
+  let cur: Cluster | null = null;
+  for (const s of dists) {
+    if (s.dist <= nearR2) {
+      if (!cur) cur = [s];
+      else cur.push(s);
+    } else if (cur) {
+      clusters.push(cur);
+      cur = null;
+    }
+  }
+  if (cur) clusters.push(cur);
+
+  const MERGE_GAP = 120;
+  const visits: PathVisitSample[] = [];
+  for (const cluster of clusters) {
+    let best = cluster[0];
+    for (const s of cluster) {
+      if (s.dist < best.dist) best = s;
+    }
+    const prev = visits[visits.length - 1];
+    if (!prev || best.len - prev.len > MERGE_GAP) {
+      visits.push({ x: best.x, y: best.y, len: best.len });
+    } else if (best.dist < (prev.x - px) ** 2 + (prev.y - py) ** 2) {
+      visits[visits.length - 1] = { x: best.x, y: best.y, len: best.len };
+    }
+  }
+
+  if (!visits.length) {
+    let best = dists[0];
+    for (const s of dists) {
+      if (s.dist < best.dist) best = s;
+    }
+    return { x: best.x, y: best.y, len: best.len };
+  }
+
+  const index = Math.min(Math.max(visit, 1), visits.length) - 1;
+  return visits[index];
+}
 
 /**
  * Photo anchors beside the track (centers drive closest-path lookup).
@@ -52,24 +125,25 @@ function photoAt(id: string, cx: number, cy: number): TrailPhoto {
 }
 
 export const TRAIL_PHOTOS: TrailPhoto[] = [
-  photoAt('boat', 617, -392), // n=31 Boated to the trailhead
-  photoAt('glade', 149, 910), // n=250 Trailhead
-  photoAt('clinton', 360, 1117), // n=299 Clinton hut
-  photoAt('mintaro', 1536, 2351), // n=544 Mintaro hut
-  photoAt('mackinnon', 1547, 2571), // n=630 Mackinnon pass
-  photoAt('dumpling', 1553, 2968), // n=755 Dumpling hut
-  photoAt('waterfalls', 1237, 3406), // n=849 waterfalls
-  photoAt('sandfly', 411, 4040), // n=1000 Sandfly Point
+  // On the spine just below the first Google card (measurement-setup bottom ≈ −32.5).
+  photoAt('boat', 340, 90),
+  photoAt('glade', 81, 728), // Glade Wharf
+  photoAt('clinton', 282, 1081), // Clinton Hut
+  photoAt('mintaro', 1514, 2268), // Mintaro Hut
+  photoAt('mackinnon', 1540, 2347), // Mackinnon Pass
+  photoAt('waterfalls', 1859, 2392), // Sutherland Falls
+  photoAt('dumpling', 1632, 2800), // Dumpling Hut
+  photoAt('sandfly', 548.5, 4040), // Sandfly Point / finish
 ];
 
 /** Marker copy in trail order — matches Figma “All story points”. */
 export const TRAIL_TRIP_MARKERS: TripMarker[] = [
   {
     id: 'boat',
-    body: 'Boated to the trailhead.',
+    title: 'Boat Harbour',
+    body: 'Te Anau Downs → Glade Wharf.',
     side: 'right',
     photo: 'boat',
-    dot: false,
     icons: ['boat'],
   },
   {
@@ -104,20 +178,20 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
     icons: ['mountain'],
   },
   {
+    id: 'waterfalls',
+    title: 'Sutherland Falls',
+    body: "Side quest to see NZ's tallest waterfall.",
+    side: 'left',
+    photo: 'waterfalls',
+    icons: ['waterfall'],
+  },
+  {
     id: 'dumpling',
     title: 'Dumpling Hut (night 3)',
     body: 'The rain started.',
     side: 'left',
     photo: 'dumpling',
     icons: ['hut'],
-  },
-  {
-    id: 'waterfalls',
-    body: 'The sun begin to peak.',
-    side: 'right',
-    photo: 'waterfalls',
-    dot: false,
-    icons: ['sunny'],
   },
   {
     id: 'sandfly',
@@ -134,10 +208,10 @@ export const TRIP_LABEL_CLASS = 'text-base leading-[1.6]';
 
 /**
  * Mini placard — paper/cobalt language from Figma Story Point Card.
- * Pad 12/8, type 14/1.6, elev drop-shadow Y8 blur6 @ 14%.
+ * Pad 12/8, type 14/1.6, elev shadow Y8 blur16 @ 14% (blur = 2× offset).
  */
 export const TRIP_CARD_CLASS =
-  'inline-flex w-max max-w-[15.5rem] rounded-[12px] bg-paper px-3 py-2 text-[14px] leading-[1.6] text-cobalt drop-shadow-[0px_8px_6px_rgba(19,27,61,0.14)]';
+  'inline-flex w-max max-w-[15.5rem] rounded-[12px] bg-paper px-3 py-2 text-[14px] leading-[1.6] text-cobalt shadow-[0px_8px_16px_rgba(19,27,61,0.14)]';
 
 export function tripIconSrc(name: TripIconName): string {
   return `/images/trail/icons/${name}.svg`;

@@ -17,6 +17,9 @@ const BORDER_SEGMENTS = borderHalfSegments();
 
 /** Soft elev: blur = 2× Y; opacity softens as the surface rises. */
 const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
+/** Hover steps one elev level — soft glow without a hard lift. */
+const ELEV_SHADOW_HOVER =
+  'hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-0.5';
 
 /**
  * A card beside the Milford spine. Starts cobalt; a paper copy sits over it, clipped from
@@ -72,10 +75,25 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
   );
 
   // Corner radius in cqi so it tracks card width the same way the SVG outline does.
-  const shellClass = `[container-type:inline-size] relative block h-full w-full rounded-[3.11cqi] ${ELEV_SHADOW} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375]`;
+  const shellClass = `[container-type:inline-size] relative block h-full w-full rounded-[3.11cqi] ${ELEV_SHADOW} ${ELEV_SHADOW_HOVER} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375]`;
 
   if (card.kind === 'about' || !card.href) {
     return <div className={shellClass}>{layers}</div>;
+  }
+
+  const isExternal = /^https?:\/\//.test(card.href);
+
+  if (isExternal) {
+    return (
+      <a
+        href={card.href}
+        className={`group ${shellClass}`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {layers}
+      </a>
+    );
   }
 
   return (
@@ -212,13 +230,12 @@ const BASE =
 
 function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolean }) {
   // Fill overlay is aria-hidden; keep it non-semantic so headings aren't duplicated.
-  const Title = inverted ? 'p' : 'h3';
+  const Title = inverted ? 'p' : 'h2';
 
   if (card.kind === 'about') {
     return (
-      <p className="min-h-0 text-[length:5.1cqi] font-normal leading-[1.45]">
-        I&apos;m a Bay Area native and content designer with 10+ years across startups, agencies,
-        Google, and Intuit. I design content for products that feel good to use.
+      <p className="min-h-0 text-[length:max(1rem,5.1cqi)] font-normal leading-[1.45]">
+        {card.body}
       </p>
     );
   }
@@ -227,13 +244,13 @@ function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolea
     <>
       <div className="flex min-h-0 flex-col gap-[2.4cqi]">
         <Wordmark kind={card.logo} />
-        <Title className="text-[length:5.1cqi] font-semibold leading-[1.12] tracking-[-0.02em]">
+        <Title className="text-[length:max(1.25rem,5.1cqi)] font-semibold leading-[1.12] tracking-[-0.02em]">
           {card.title}
         </Title>
       </div>
       {card.linkLabel ? (
         <p
-          className={`shrink-0 text-[length:4cqi] font-medium leading-[1.35] ${
+          className={`shrink-0 text-[length:max(1rem,4cqi)] font-medium leading-[1.35] ${
             inverted ? 'text-cobalt' : 'text-paper'
           }`}
         >
@@ -243,7 +260,7 @@ function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolea
           </span>
         </p>
       ) : (
-        <p className="shrink-0 text-[length:4cqi] font-normal leading-[1.35]">
+        <p className="shrink-0 text-[length:max(1rem,4cqi)] font-normal leading-[1.35]">
           {card.stat && <strong className="font-bold">{card.stat} </strong>}
           {card.outcome}
         </p>
@@ -252,18 +269,64 @@ function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolea
   );
 }
 
+/** Shared cap height so Google / Intuit read at the same size. */
+const BRAND_MARK_H = 'h-[5cqi]';
+
 function Wordmark({ kind }: { kind?: TrailCardData['logo'] }) {
   if (kind === 'intuit') {
     return (
-      <span className="text-[length:4cqi] font-extrabold uppercase leading-none tracking-[0.12em]">
-        Intuit
-      </span>
+      <BrandMark
+        label="Intuit"
+        src="/images/trail/logo-intuit-mark.png"
+        // 219×44
+        className={`${BRAND_MARK_H} aspect-[219/44]`}
+      />
     );
   }
   if (kind === 'side') {
-    return <span className="text-[length:4cqi] font-bold leading-none">Side trails</span>;
+    return <span className="text-[length:max(1rem,4cqi)] font-bold leading-none">Side projects</span>;
   }
+  if (kind === 'community') {
+    return <span className="text-[length:max(1rem,4cqi)] font-bold leading-none">Community</span>;
+  }
+  if (kind === 'google') {
+    return (
+      <BrandMark
+        label="Google"
+        src="/images/trail/logo-google-mark.png"
+        // 183×60
+        className={`${BRAND_MARK_H} aspect-[183/60]`}
+      />
+    );
+  }
+  return null;
+}
+
+/** Cobalt/paper via currentColor — same asset works on both card fill layers. */
+function BrandMark({
+  label,
+  src,
+  className,
+}: {
+  label: string;
+  src: string;
+  className: string;
+}) {
   return (
-    <span className="text-[length:4cqi] font-medium leading-none tracking-[-0.02em]">Google</span>
+    <span
+      role="img"
+      aria-label={label}
+      className={`block shrink-0 bg-current ${className}`}
+      style={{
+        WebkitMaskImage: `url(${src})`,
+        maskImage: `url(${src})`,
+        WebkitMaskSize: 'contain',
+        maskSize: 'contain',
+        WebkitMaskRepeat: 'no-repeat',
+        maskRepeat: 'no-repeat',
+        WebkitMaskPosition: 'left center',
+        maskPosition: 'left center',
+      }}
+    />
   );
 }

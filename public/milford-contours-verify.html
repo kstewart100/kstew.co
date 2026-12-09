@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Milford contours verification</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <style>
+    html, body { margin: 0; height: 100%; font-family: Inconsolata, ui-monospace, monospace; background: #F4EFE6; color: #131B3D; }
+    #map { position: absolute; inset: 0; }
+    .panel {
+      position: absolute; z-index: 1000; left: 12px; top: 12px; max-width: 380px;
+      background: #F4EFE6; border: 1px solid #E5DDD0; padding: 12px 14px;
+    }
+    .panel h1 { font-size: 14px; margin: 0 0 6px; }
+    .panel p, .panel li { font-size: 12px; margin: 0 0 6px; line-height: 1.35; }
+    .panel ul { margin: 0 0 8px; padding-left: 18px; }
+    .panel label { font-size: 12px; display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+    .attr {
+      position: absolute; z-index: 1000; right: 8px; bottom: 8px; left: 8px;
+      font-size: 11px; background: #E5DDD0; color: #131B3D; padding: 6px 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="panel">
+    <h1>Milford Track — contour alignment</h1>
+    <p>Contours at 50% over OpenTopoMap. Artboard uses south→north (scroll down the trail).</p>
+    <ul id="stats"></ul>
+    <label><input type="range" id="op" min="0" max="100" value="50" /> opacity <span id="opv">50%</span></label>
+  </div>
+  <div class="attr">Elevation: AWS Terrain Tiles / Mapzen; Route: Trailsplits; © OpenStreetMap contributors</div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    const STATS = {"minor":3031,"intermediate":0,"major":355,"minE":-64.08203125,"maxE":2215.671875,"maxRouteE":1138.3802121348497,"distToMack":3.6571885439651903};
+    const cobalt = '#2F48D8';
+    document.getElementById('stats').innerHTML = [
+      '<li>minor ' + STATS.minor + ' · intermediate ' + STATS.intermediate + ' · major ' + STATS.major + '</li>',
+      '<li>DEM ' + STATS.minE.toFixed(0) + '–' + STATS.maxE.toFixed(0) + ' m</li>',
+      '<li>route max ' + STATS.maxRouteE.toFixed(0) + ' m (' + STATS.distToMack.toFixed(0) + ' m from Mackinnon Pass)</li>'
+    ].join('');
+    fetch('/images/trail/milford-contours.json')
+      .then((r) => r.json())
+      .then((DATA) => {
+        const b = DATA.bbox;
+        const bounds = L.latLngBounds([b.minLat, b.minLon], [b.maxLat, b.maxLon]);
+        const map = L.map('map').fitBounds(bounds, { padding: [24, 24] });
+        window.__map = map;
+        L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+          maxZoom: 17,
+          attribution: '© OpenStreetMap, SRTM | OpenTopoMap (CC-BY-SA)'
+        }).addTo(map);
+        const layers = [];
+        function addLines(fc, weight, baseOpacity) {
+          const layer = L.geoJSON(fc, {
+            style: () => ({
+              color: cobalt, weight,
+              opacity: baseOpacity * window.__op,
+              fillOpacity: 0, lineCap: 'round', lineJoin: 'round',
+            }),
+          }).addTo(map);
+          layer._baseOpacity = baseOpacity;
+          layer._weight = weight;
+          layers.push(layer);
+        }
+        addLines(DATA.geojson.contours.minor, 0.5, 0.35);
+        addLines(DATA.geojson.contours.intermediate, 0.8, 0.55);
+        addLines(DATA.geojson.contours.major, 1.2, 0.85);
+        const routeLayer = L.geoJSON(DATA.geojson.route, {
+          style: () => ({
+            color: cobalt, weight: 3,
+            opacity: Math.min(1, 0.95 * window.__op / 0.5),
+            dashArray: '1 1', lineCap: 'round',
+          }),
+        }).addTo(map);
+        routeLayer._baseOpacity = 0.95;
+        layers.push(routeLayer);
+        window.__op = 0.5;
+        const op = document.getElementById('op');
+        const opv = document.getElementById('opv');
+        op.addEventListener('input', () => {
+          window.__op = +op.value / 100;
+          opv.textContent = op.value + '%';
+          for (const layer of layers) {
+            layer.setStyle(() => {
+              if (layer === routeLayer) {
+                return {
+                  color: cobalt, weight: 3,
+                  opacity: Math.min(1, layer._baseOpacity * window.__op / 0.5),
+                  dashArray: '1 1', lineCap: 'round',
+                };
+              }
+              return {
+                color: cobalt, weight: layer._weight,
+                opacity: layer._baseOpacity * window.__op,
+                fillOpacity: 0, lineCap: 'round', lineJoin: 'round',
+              };
+            });
+          }
+        });
+      })
+      .catch((err) => {
+        document.getElementById('stats').innerHTML = '<li>Failed to load JSON: ' + err + '</li>';
+      });
+  </script>
+</body>
+</html>

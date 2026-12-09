@@ -2,16 +2,38 @@ import React, { useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useMotionValue, type MotionValue } from 'framer-motion';
 
-import { Topo } from '../components/trail/Topo';
+import { TRAIL_CARDS } from '../components/trail/cards';
+import { ARTBOARD_W, TRAIL_CROP_Y_MIN } from '../components/trail/pathData';
 import { Trail, type Edges } from '../components/trail/Trail';
+import { TrailScrollSpy } from '../components/trail/TrailScrollSpy';
 import { TRIP_LABEL_CLASS } from '../components/trail/trips';
 import { useScrollTick } from '../components/trail/useScrollTick';
 
 const EMAIL = 'hello@kstew.co';
 const LINKEDIN_URL = 'https://linkedin.com/in/kylestewart100';
-const TAGLINE = 'Kyle Stewart: content designer, among other things.';
-const HERO_IMAGE = '/images/hero-trail-duotone.jpg';
+const HERO_IMAGE = '/images/hero-trail.jpg?v=3';
 const NAV_HEIGHT = 72; // 4.5rem
+
+/** Same max width as the trail artboard; left pad matches the first card’s edge. */
+const TRAIL_RAIL = 'home-trail__rail mx-auto w-full max-w-[1920px]';
+const TRAIL_INLINE_PAD = `calc(min(100vw, 1920px) * ${TRAIL_CARDS[0].left} / ${ARTBOARD_W})`;
+/** First card hangs this far up into the hero (1/3 of its height over the seam). */
+const FIRST_CARD_OVERLAP_ART =
+  TRAIL_CROP_Y_MIN - TRAIL_CARDS[0].top; /* = height/3 */
+const FIRST_CARD_OVERLAP = `calc(min(100vw, 1920px) * ${FIRST_CARD_OVERLAP_ART} / ${ARTBOARD_W})`;
+/** Vertical center of the band between the nav and the first card. */
+const HERO_COPY_TOP = `calc((4.5rem + 100% - ${FIRST_CARD_OVERLAP}) / 2)`;
+
+/**
+ * Hero duotone — cobalt #2F48D8 as the main color,
+ * light wash #CCDAFB for highlights. Contrast 9, Midpoint 59, Mix 93.
+ */
+const HERO_DUOTONE_ID = 'hero-trail-duotone';
+const HERO_DUOTONE_CONTRAST = 1 + 9 / 100;
+const HERO_DUOTONE_MID = 59 / 100;
+const HERO_DUOTONE_MIX = 93 / 100;
+const HERO_SHADOW = [47 / 255, 72 / 255, 216 / 255] as const; // #2F48D8
+const HERO_HIGHLIGHT = [204 / 255, 218 / 255, 251 / 255] as const; // #CCDAFB
 
 function clamp01(value: number) {
   return Math.min(1, Math.max(0, value));
@@ -20,11 +42,14 @@ function clamp01(value: number) {
 /** Preview of the trail homepage iteration — served at /v2 until launch. */
 export function HomeTrail() {
   const contactHref = `mailto:${EMAIL}`;
+  const mainRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLElement>(null);
   const heroEdgeRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLSpanElement>(null);
+  /** Anchor below the supporting line — lead-in bends under the copy, not through it. */
+  const bendRef = useRef<HTMLSpanElement>(null);
   const heroFill = useMotionValue(0);
   const heroOrigin = useMotionValue(0.34);
   const footerFill = useMotionValue(0);
@@ -38,6 +63,7 @@ export function HomeTrail() {
       footerRef,
       heroEdgeRef,
       startRef,
+      bendRef,
     }),
     [heroFill, heroOrigin, footerFill, footerOrigin],
   );
@@ -58,57 +84,151 @@ export function HomeTrail() {
   });
 
   return (
-    <main className="home-trail min-w-0 bg-paper font-heading text-ink antialiased">
+    <main
+      ref={mainRef}
+      className="home-trail min-w-0 bg-paper font-heading text-ink antialiased"
+      style={
+        {
+          '--trail-inline': TRAIL_INLINE_PAD,
+          '--hero-copy-top': HERO_COPY_TOP,
+        } as React.CSSProperties
+      }
+    >
+      <TrailScrollSpy rootRef={mainRef} />
       <nav
         ref={navRef}
         className="home-trail__nav sticky top-0 z-50 flex h-[4.5rem] items-center"
         style={{ '--nav-veil': 0 } as React.CSSProperties}
       >
-        <div className="container mx-auto grid max-w-6xl w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-6 md:px-12">
+        <div className={`${TRAIL_RAIL} flex items-center justify-between gap-4`}>
           <Link
             to="/v2"
             aria-label="Kyle Stewart, home"
-            className="justify-self-start inline-flex items-center transition-opacity hover:opacity-80"
+            className="inline-flex items-center transition-opacity hover:opacity-80"
           >
             <TrailKBadge />
           </Link>
-          <p className="min-w-0 truncate text-center font-mono text-base font-medium leading-none tracking-[-0.01em] text-snow">
-            <span className="md:hidden">Kyle Stewart</span>
-            <span className="hidden md:inline">{TAGLINE}</span>
-          </p>
-          <div className="justify-self-end">
-            <a
-              href={contactHref}
-              className="inline-flex items-center whitespace-nowrap rounded-full bg-paper px-6 py-3 text-base font-medium leading-none tracking-[0.02em] text-ink transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:opacity-90 active:scale-[0.97]"
-            >
-              Contact me
-            </a>
-          </div>
+          <a
+            href={contactHref}
+            className="inline-flex items-center whitespace-nowrap rounded-full border border-paper bg-transparent px-6 py-3 text-base font-medium leading-none tracking-[0.02em] text-paper transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:opacity-90 active:scale-[0.97]"
+          >
+            Contact me
+          </a>
         </div>
       </nav>
 
       <header
         ref={heroRef}
-        className="relative -mt-[4.5rem] min-h-[560px] w-full overflow-hidden pt-[4.5rem] md:aspect-[1912/1115] md:min-h-0"
+        className="relative -mt-[4.5rem] h-[100svh] w-full overflow-hidden pt-[4.5rem]"
       >
-        <img
-          src={HERO_IMAGE}
-          alt="Kyle in a cap and sunglasses in front of a mountain lake, washed in cobalt"
-          className="absolute inset-0 h-full w-full object-cover object-center"
-        />
+        <div className="pointer-events-none absolute inset-0">
+          <svg className="absolute h-0 w-0" aria-hidden="true" focusable="false">
+            <defs>
+              <filter
+                id={HERO_DUOTONE_ID}
+                x="0"
+                y="0"
+                width="100%"
+                height="100%"
+                colorInterpolationFilters="sRGB"
+              >
+                {/* Luma + contrast around midpoint (Figma Contrast / Midpoint). */}
+                <feColorMatrix
+                  type="matrix"
+                  values={[
+                    0.2126 * HERO_DUOTONE_CONTRAST,
+                    0.7152 * HERO_DUOTONE_CONTRAST,
+                    0.0722 * HERO_DUOTONE_CONTRAST,
+                    0,
+                    HERO_DUOTONE_MID - HERO_DUOTONE_MID * HERO_DUOTONE_CONTRAST,
+                    0.2126 * HERO_DUOTONE_CONTRAST,
+                    0.7152 * HERO_DUOTONE_CONTRAST,
+                    0.0722 * HERO_DUOTONE_CONTRAST,
+                    0,
+                    HERO_DUOTONE_MID - HERO_DUOTONE_MID * HERO_DUOTONE_CONTRAST,
+                    0.2126 * HERO_DUOTONE_CONTRAST,
+                    0.7152 * HERO_DUOTONE_CONTRAST,
+                    0.0722 * HERO_DUOTONE_CONTRAST,
+                    0,
+                    HERO_DUOTONE_MID - HERO_DUOTONE_MID * HERO_DUOTONE_CONTRAST,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                  ].join(' ')}
+                  result="toned"
+                />
+                {/* Map luma → shadow…highlight ramp. */}
+                <feComponentTransfer in="toned" result="duo">
+                  <feFuncR
+                    type="table"
+                    tableValues={`${HERO_SHADOW[0]} ${HERO_HIGHLIGHT[0]}`}
+                  />
+                  <feFuncG
+                    type="table"
+                    tableValues={`${HERO_SHADOW[1]} ${HERO_HIGHLIGHT[1]}`}
+                  />
+                  <feFuncB
+                    type="table"
+                    tableValues={`${HERO_SHADOW[2]} ${HERO_HIGHLIGHT[2]}`}
+                  />
+                </feComponentTransfer>
+                {/* Mix 93% duotone with original. */}
+                <feComposite
+                  in="duo"
+                  in2="SourceGraphic"
+                  operator="arithmetic"
+                  k1="0"
+                  k2={HERO_DUOTONE_MIX}
+                  k3={1 - HERO_DUOTONE_MIX}
+                  k4="0"
+                />
+              </filter>
+            </defs>
+          </svg>
+          <img
+            src={HERO_IMAGE}
+            alt="Kyle in a cap and sunglasses in front of a mountain lake"
+            className="absolute inset-0 h-full w-full object-cover object-[center_18%]"
+            style={{ filter: `url(#${HERO_DUOTONE_ID})` }}
+          />
+          {/* Documentary-style left vignette — denser behind the type block. */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-ink/65 via-ink/28 to-transparent to-[48%]"
+          />
+        </div>
 
-        <h1 className="relative mt-16 flex flex-col gap-2 px-5 text-[clamp(64px,10.4vw,200px)] font-extrabold leading-[0.75] tracking-[-0.04em] text-snow sm:flex-row sm:justify-between md:absolute md:inset-x-[2.75%] md:top-[34%] md:mt-0 md:px-0">
-          <span>
-            Get out
-            <span
-              ref={startRef}
-              aria-hidden="true"
-              data-departed="false"
-              className="relative z-[25] ml-[0.04em] inline-block size-[0.14em] box-border border-[0.025em] border-transparent bg-cobalt data-[departed=true]:border-cobalt data-[departed=true]:bg-paper"
-            />
-          </span>
-          <span className="self-end sm:self-auto">Explore.</span>
-        </h1>
+        <div className="relative z-10 flex h-full min-h-[calc(100svh-4.5rem)] flex-col justify-center pb-16 pt-8 md:absolute md:inset-0 md:min-h-0 md:block md:pb-0 md:pt-0">
+          {/* Midway between the nav and the first card; left edge matches that card. */}
+          <div className={`${TRAIL_RAIL} home-trail__hero-copy`}>
+            <div className="relative max-w-[min(54rem,64vw)]">
+              <h1 className="home-trail__hero-headline text-snow">
+                <span className="block">Lead with</span>
+                <span className="block">
+                  the story
+                  <span
+                    ref={startRef}
+                    aria-hidden="true"
+                    data-departed="false"
+                    className="relative z-[25] ml-[0.06em] inline-block size-[0.12em] box-border border-[0.02em] border-transparent bg-cobalt align-baseline data-[departed=true]:border-cobalt data-[departed=true]:bg-paper"
+                  />
+                </span>
+              </h1>
+              <p className="mt-5 max-w-[30rem] font-mono text-[clamp(1.25rem,2vw,1.5rem)] font-medium leading-[1.4] text-snow/80 text-pretty md:mt-6">
+                Let&apos;s guide people with a narrative,
+                making the path forward clear.
+              </p>
+              {/* Bend under the copy so the lead-in clears the supporting line. */}
+              <span
+                ref={bendRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-[42%] top-[calc(100%+0.85rem)] size-0"
+              />
+            </div>
+          </div>
+        </div>
 
         <EdgeStroke
           ref={heroEdgeRef}
@@ -118,14 +238,13 @@ export function HomeTrail() {
         />
       </header>
 
-      <section className="relative z-10 overflow-visible bg-paper" aria-label="Work">
-        <Topo />
+      <section className="relative z-10 overflow-visible bg-cobalt-wash" aria-label="Work">
         <Trail edges={edges} />
       </section>
 
-      <footer ref={footerRef} className="relative z-0 overflow-visible bg-cobalt px-6 py-16 text-paper">
+      <footer ref={footerRef} className="relative z-0 overflow-visible bg-cobalt py-16 text-paper">
         <EdgeStroke fill={footerFill} origin={footerOrigin} className="top-0" />
-        <div className="mx-auto flex max-w-[1152px] flex-col gap-10">
+        <div className={`${TRAIL_RAIL} flex flex-col gap-10`}>
           <h2 className="text-[clamp(64px,8vw,120px)] font-semibold leading-[0.95] tracking-[-0.04em]">
             Let&apos;s talk.
           </h2>
@@ -217,7 +336,7 @@ function TrailKBadge() {
       aria-hidden="true"
     >
       <circle cx="20" cy="20" r="16.67" fill="#F4EFE6" />
-      <g stroke="#131B3D" strokeWidth="2.625" strokeLinecap="round" strokeLinejoin="round" fill="none">
+      <g stroke="#2F48D8" strokeWidth="2.625" strokeLinecap="round" strokeLinejoin="round" fill="none">
         <path d="M15.8 10.8v18.3" />
         <path d="M26.3 13.6l-10.5 8.7" />
         <path d="M17.3 21l8.5 7.8" />

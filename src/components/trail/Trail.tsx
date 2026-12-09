@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   motion,
   motionValue,
@@ -9,17 +16,20 @@ import {
 
 import { cardFillProgress, TRAIL_CARDS, WAYPOINTS } from './cards';
 import {
-  ARTBOARD_H,
   ARTBOARD_W,
+  HIKE_FULL_PATH_D,
+  LAKE_JOIN,
+  LAKE_JOIN_TANGENT,
   LEAD_IN_NORM,
-  MILFORD_JOIN,
-  MILFORD_JOIN_TANGENT,
-  MILFORD_PATH_D,
-  TRAIL_PATH_D,
+  TRAIL_CROP_H,
+  TRAIL_CROP_Y_MIN,
   mergePathD,
 } from './pathData';
+import { Topo } from './Topo';
 import { TrailCard } from './TrailCard';
+import { TRAIL_SECTION_CARD_IDS } from './TrailScrollSpy';
 import {
+  pathVisitNearest,
   photoCenter,
   trailPhotoById,
   TRAIL_TRIP_MARKERS,
@@ -31,17 +41,17 @@ import { useScrollTick } from './useScrollTick';
 /** Path distance past the hero edge while that edge blooms cobalt. */
 const HERO_EDGE_RUN = 280;
 
-/** Hiked spine stroke (20% wider than the former 5px before/after pair). */
+/** Hiked spine stroke — same as /v2/hike. */
 const HIKE_STROKE = 6;
 
-/** Fallback hero-edge origin X (artboard) before the path is measured. */
-const HERO_ORIGIN_FALLBACK_X = 720.5;
-
-/** Fallback marker size until the Get out. period is measured (matches prior h-7). */
+/** Fallback tip size until the Get out. period is measured. */
 const MARKER_SIZE_FALLBACK = 28;
 
 /** Path travel (in marker diameters) before the tip leaves the start square. */
 const START_LEAVE_DIAMETERS = 0.6;
+
+/** Fallback hero-edge origin X (artboard) before the path is measured. */
+const HERO_ORIGIN_FALLBACK_X = 720.5;
 
 /** Footer EdgeStroke height (`h-1`); tip parks on its vertical midline. */
 const FOOTER_EDGE_H = 4;
@@ -67,6 +77,8 @@ export type Edges = {
   footerRef: React.RefObject<HTMLElement | null>;
   heroEdgeRef: React.RefObject<HTMLElement | null>;
   startRef: React.RefObject<HTMLElement | null>;
+  /** Below hero supporting copy — lead-in bend target (clears the letters). */
+  bendRef: React.RefObject<HTMLElement | null>;
 };
 
 function clamp01(v: number) {
@@ -107,22 +119,60 @@ function useIsDesktop() {
   return desktop;
 }
 
-/** Fit the S-curve lead-in from the Get out. period to the Milford join. */
+/**
+ * How much of the original lateral S to keep when no bend anchor is available
+ * (1 = full LEAD_IN_NORM S, 0 = straight period→lake line).
+ */
+const LEAD_IN_S_AMOUNT = 0.55;
+
+/** Fit the lead-in from the Get out. period to the lake join (fallback S). */
 function fitLeadIn(from: Pt, to: Pt): Pt[] {
-  return LEAD_IN_NORM.map(({ t, u }) => ({
-    x: to.x + (from.x - to.x) * u,
-    y: from.y + (to.y - from.y) * t,
-  }));
+  return LEAD_IN_NORM.map(({ t, u }) => {
+    // Straight-line u would be 1−t; pull the S toward that.
+    const uSoft = 1 - t + LEAD_IN_S_AMOUNT * (u - (1 - t));
+    return {
+      x: to.x + (from.x - to.x) * uSoft,
+      y: from.y + (to.y - from.y) * t,
+    };
+  });
 }
 
 /**
- * Pull the last stretch of the lead-in onto the Milford departure line so the
- * S-curve and track meet as one continuous stroke (no corner at the join).
+ * Quadratic through `via` (under hero supporting copy): solve for the control
+ * point so Q(tv) = via, then sample for the lake-tangent blend.
  */
-function alignLeadInToJoin(pts: Pt[]): Pt[] {
-  const next = MILFORD_JOIN_TANGENT[0];
-  const dx = next.x - MILFORD_JOIN.x;
-  const dy = next.y - MILFORD_JOIN.y;
+function fitLeadInVia(from: Pt, via: Pt, to: Pt): Pt[] {
+  const ySpan = to.y - from.y || 1;
+  const tv = clamp01((via.y - from.y) / ySpan);
+  const t = Math.min(0.92, Math.max(0.08, tv));
+  const a = (1 - t) ** 2;
+  const b = 2 * (1 - t) * t;
+  const c = t ** 2;
+  const ctrl = {
+    x: (via.x - a * from.x - c * to.x) / b,
+    y: (via.y - a * from.y - c * to.y) / b,
+  };
+  const pts: Pt[] = [];
+  const steps = 28;
+  for (let i = 0; i <= steps; i++) {
+    const s = i / steps;
+    const u = 1 - s;
+    pts.push({
+      x: u * u * from.x + 2 * u * s * ctrl.x + s * s * to.x,
+      y: u * u * from.y + 2 * u * s * ctrl.y + s * s * to.y,
+    });
+  }
+  return pts;
+}
+
+/**
+ * Pull the last stretch of the lead-in onto the boat departure line so the
+ * S-curve and GPS track meet as one continuous stroke (no corner at the join).
+ */
+function alignLeadInToLake(pts: Pt[]): Pt[] {
+  const next = LAKE_JOIN_TANGENT[0];
+  const dx = next.x - LAKE_JOIN.x;
+  const dy = next.y - LAKE_JOIN.y;
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len;
   const uy = dy / len;
@@ -132,15 +182,15 @@ function alignLeadInToJoin(pts: Pt[]): Pt[] {
     const t = (i - blendFrom) / (out.length - 1 - blendFrom || 1);
     const back = (out.length - 1 - i) * (len * 0.85);
     const onLine = {
-      x: MILFORD_JOIN.x - ux * back,
-      y: MILFORD_JOIN.y - uy * back,
+      x: LAKE_JOIN.x - ux * back,
+      y: LAKE_JOIN.y - uy * back,
     };
     out[i] = {
       x: out[i].x * (1 - t) + onLine.x * t,
       y: out[i].y * (1 - t) + onLine.y * t,
     };
   }
-  out[out.length - 1] = { x: MILFORD_JOIN.x, y: MILFORD_JOIN.y };
+  out[out.length - 1] = { x: LAKE_JOIN.x, y: LAKE_JOIN.y };
   return out;
 }
 
@@ -165,28 +215,59 @@ function catmullToPath(pts: Pt[], phantomTail: readonly Pt[] = []): string {
   return parts.join(' ');
 }
 
-function leadInPath(from: Pt): string {
-  return catmullToPath(alignLeadInToJoin(fitLeadIn(from, MILFORD_JOIN)), MILFORD_JOIN_TANGENT);
+function leadInPath(from: Pt, via?: Pt | null): string {
+  const pts = via
+    ? fitLeadInVia(from, via, LAKE_JOIN)
+    : fitLeadIn(from, LAKE_JOIN);
+  return catmullToPath(alignLeadInToLake(pts), LAKE_JOIN_TANGENT);
+}
+
+/** GPS spine from the lake join through Sandfly (sampled from HIKE_FULL_PATH_D). */
+function hikeTailFromLake(pathEl: SVGPathElement): string {
+  pathEl.setAttribute('d', HIKE_FULL_PATH_D);
+  const total = pathEl.getTotalLength();
+  const probe = Math.max(total / 2000, 1);
+  let bestLen = 0;
+  let bestD = Infinity;
+  for (let dist = 0; dist <= total; dist += probe) {
+    const p = pathEl.getPointAtLength(dist);
+    const d = (p.x - LAKE_JOIN.x) ** 2 + (p.y - LAKE_JOIN.y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      bestLen = dist;
+    }
+  }
+  const start = pathEl.getPointAtLength(bestLen);
+  const parts = [`M${start.x.toFixed(2)} ${start.y.toFixed(2)}`];
+  const fine = Math.max(total / 1500, 2);
+  for (let dist = bestLen + fine; dist < total; dist += fine) {
+    const p = pathEl.getPointAtLength(dist);
+    parts.push(`L${p.x.toFixed(2)} ${p.y.toFixed(2)}`);
+  }
+  const end = pathEl.getPointAtLength(total);
+  parts.push(`L${end.x.toFixed(2)} ${end.y.toFixed(2)}`);
+  return parts.join('');
 }
 
 /**
- * Figma Milford spine + spurs (Route 6068:387). Marker rides the track near mid-viewport;
- * cobalt hike draws behind it (no untraveled “before” spine). Cards start cobalt and fill
- * paper from the farthest-down Y the marker has reached along the path (so uphill snakes
- * do not flutter the fill back up).
+ * Period tip + S-curve into the lake GPS join, then the hike spine to Sandfly.
+ * Cobalt hike draws on scroll; cards fill from farthest-down path Y.
  */
 export function Trail({ edges }: { edges: Edges }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pathRef = useRef<SVGPathElement>(null);
+  /** Tip wrapper — positioned imperatively with the stroke so they stay locked. */
+  const tipRef = useRef<HTMLDivElement>(null);
   const cardEls = useRef<(HTMLDivElement | null)[]>([]);
   const samples = useRef<Sample[]>([]);
   const pathLen = useRef(0);
   const heroCross = useRef<number | null>(null);
   const tripAnchors = useRef<TripAnchor[]>([]);
+  const hikeTailRef = useRef<string | null>(null);
   const scaleRef = useRef(1);
   const viewport = useRef({ top: 0, height: 900, scrollTop: 0 });
   const [len, setLen] = useState(0);
-  const [pathD, setPathD] = useState(TRAIL_PATH_D);
+  const [pathD, setPathD] = useState(HIKE_FULL_PATH_D);
   /** Match the movable marker to the stationary Get out. period (px). */
   const [markerSize, setMarkerSize] = useState(MARKER_SIZE_FALLBACK);
   /** After leaving the start square: paper center + cobalt stroke (card-hit look). */
@@ -195,6 +276,14 @@ export function Trail({ edges }: { edges: Edges }) {
   const [tripReached, setTripReached] = useState<boolean[]>(() =>
     TRAIL_TRIP_MARKERS.map(() => false),
   );
+  /** Only the latest reached placard is shown; prior ones fade out. */
+  const activeTripIndex = useMemo(() => {
+    let last = -1;
+    for (let i = 0; i < tripReached.length; i++) {
+      if (tripReached[i]) last = i;
+    }
+    return last;
+  }, [tripReached]);
   /** TEMP live tip readout for story placement. */
   const [debugReadout, setDebugReadout] = useState<DebugPathReadout | null>(null);
   const [debugCopied, setDebugCopied] = useState(false);
@@ -202,8 +291,28 @@ export function Trail({ edges }: { edges: Edges }) {
 
   const dotX = useMotionValue(0);
   const dotY = useMotionValue(0);
+  /** Drawn hike fraction — reapplied after React commits so stroke can't lag the tip. */
+  const drawProgressRef = useRef(0);
   const fills = useMemo(() => TRAIL_CARDS.map(() => motionValue(0)), []);
   const reduceMotion = useReducedMotion();
+
+  const applyDrawProgress = useCallback((progress: number) => {
+    drawProgressRef.current = clamp01(progress);
+    const path = pathRef.current;
+    if (!path) return;
+    // Real path length — pathLength=1 + "1 1" resolves to 1px dashes and paints the
+    // whole spine ahead of the tip.
+    const total = pathLen.current || path.getTotalLength();
+    if (!(total > 0)) return;
+    path.removeAttribute('pathLength');
+    path.style.strokeDasharray = `${total} ${total}`;
+    path.style.strokeDashoffset = String(total * (1 - drawProgressRef.current));
+  }, []);
+
+  // Re-stamp dashoffset after every commit — controlled props were resetting the stroke.
+  useLayoutEffect(() => {
+    applyDrawProgress(drawProgressRef.current);
+  });
 
   const measure = useCallback(() => {
     const c = containerRef.current;
@@ -215,18 +324,30 @@ export function Trail({ edges }: { edges: Edges }) {
     scaleRef.current = scale;
     const cr = c.getBoundingClientRect();
 
-    // Build path: S-curve from period → Milford join, then Milford Track
-    let d = TRAIL_PATH_D;
+    // Build path: period → bend (under copy) → lake join, then GPS to Sandfly.
+    let d = HIKE_FULL_PATH_D;
     const startEl = edges.startRef.current;
-    if (startEl && isDesktop) {
+    if (startEl && isDesktop && path) {
       const s = startEl.getBoundingClientRect();
       const size = Math.round(Math.max(s.width, s.height));
       setMarkerSize((prev) => (prev === size ? prev : size));
       const from = {
         x: (s.left + s.width / 2 - cr.left) / scale,
-        y: (s.top + s.height / 2 - cr.top) / scale,
+        y: TRAIL_CROP_Y_MIN + (s.top + s.height / 2 - cr.top) / scale,
       };
-      d = mergePathD(leadInPath(from), MILFORD_PATH_D);
+      const bendEl = edges.bendRef.current;
+      let via: Pt | null = null;
+      if (bendEl) {
+        const b = bendEl.getBoundingClientRect();
+        via = {
+          x: (b.left + b.width / 2 - cr.left) / scale,
+          y: TRAIL_CROP_Y_MIN + (b.top + b.height / 2 - cr.top) / scale,
+        };
+      }
+      if (!hikeTailRef.current) {
+        hikeTailRef.current = hikeTailFromLake(path);
+      }
+      d = mergePathD(leadInPath(from, via), hikeTailRef.current);
     }
     setPathD(d);
 
@@ -243,7 +364,6 @@ export function Trail({ edges }: { edges: Edges }) {
       return;
     }
 
-    // Path `d` updates async via state — sample after paint using the string we just built
     path.setAttribute('d', d);
     const total = path.getTotalLength();
     pathLen.current = total;
@@ -291,22 +411,14 @@ export function Trail({ edges }: { edges: Edges }) {
       const photo = trailPhotoById(marker.photo);
       if (!photo || !pts.length) return { x: 0, y: 0, len: 0 };
       const { x: px, y: py } = photoCenter(photo);
-      let best = pts[0];
-      let bestD = Infinity;
-      for (const s of pts) {
-        const d = (s.x - px) ** 2 + (s.y - py) ** 2;
-        if (d < bestD) {
-          bestD = d;
-          best = s;
-        }
-      }
-      return { x: best.x, y: best.y, len: best.len };
+      return pathVisitNearest(pts, px, py, marker.pass ?? 1);
     });
 
     const edgeEl = edges.heroEdgeRef.current;
     const edgeYArtboard = edgeEl
-      ? (edgeEl.getBoundingClientRect().top + edgeEl.offsetHeight / 2 - cr.top) / scale
-      : 0;
+      ? TRAIL_CROP_Y_MIN +
+        (edgeEl.getBoundingClientRect().top + edgeEl.offsetHeight / 2 - cr.top) / scale
+      : TRAIL_CROP_Y_MIN;
 
     let cross: Sample | null = null;
     for (let i = 1; i < pts.length; i++) {
@@ -374,10 +486,11 @@ export function Trail({ edges }: { edges: Edges }) {
     const first = pts[0];
     const last = pts[pts.length - 1];
     // Mid-viewport path Y, and the (constant) mid Y at scrollTop=0.
-    const midSeekY = targetLocal / scale;
+    const midSeekY = TRAIL_CROP_Y_MIN + targetLocal / scale;
     const midAtTop = height * 0.5 - (crNow.top - top + scrollTop);
     // Start on the Get out. period; catch up to mid-tracking over the intro scroll gap.
-    const introPx = Math.max(midAtTop - first.y * scale, 1);
+    const firstLocalY = (first.y - TRAIL_CROP_Y_MIN) * scale;
+    const introPx = Math.max(midAtTop - firstLocalY, 1);
     const introT = clamp01(scrollTop / introPx);
     const seekY = first.y + introT * (midSeekY - first.y);
 
@@ -412,12 +525,17 @@ export function Trail({ edges }: { edges: Edges }) {
     if (targetKey >= last.key) best = last;
 
     const total = pathLen.current;
-    const progress = total > 0 ? best.len / total : 0;
+    // Tip center = geometric dash end; pull back half stroke so round-cap paint
+    // lands on the tip (linecap otherwise sticks ~3px past the point).
+    const drawLen =
+      total > 0 ? Math.max(0, Math.min(best.len - HIKE_STROKE / 2, total)) : 0;
+    const progress = total > 0 ? drawLen / total : 0;
+    applyDrawProgress(progress);
 
     // Position the marker from the SVG CTM so it shares the hike tip's screen transform.
     const path = pathRef.current;
     let localX = best.x * scale;
-    let localY = best.y * scale;
+    let localY = (best.y - TRAIL_CROP_Y_MIN) * scale;
     if (path) {
       const tip = path.getPointAtLength(Math.min(best.len, total));
       const svg = path.ownerSVGElement;
@@ -430,8 +548,6 @@ export function Trail({ edges }: { edges: Edges }) {
         localX = sp.x - crNow.left;
         localY = sp.y - crNow.top;
       }
-      // Cobalt hike = traveled portion only (no untraveled spine underneath).
-      path.setAttribute('stroke-dashoffset', String(1 - progress));
     }
 
     // Park the tip halfway into the footer top edge stroke once the path meets it.
@@ -458,7 +574,12 @@ export function Trail({ edges }: { edges: Edges }) {
       }
     }
 
+    // Imperative tip transform — same turn as stroke dash (Framer x/y lagged the path).
+    if (tipRef.current) {
+      tipRef.current.style.transform = `translate3d(${localX}px, ${localY}px, 0)`;
+    }
     dotX.set(localX);
+    // CTM already accounts for the crop viewBox; fallbacks above do too.
     dotY.set(localY);
 
     // Leave the start square → paper centers (start + tip) like cards after the tip hits them.
@@ -483,7 +604,7 @@ export function Trail({ edges }: { edges: Edges }) {
 
     // Fill from the farthest-down path Y so far (not the tip's raw Y). Uphill snakes
     // hold the fill line; it only advances as the point reaches new lows on the path.
-    const fillScreenY = crNow.top + best.maxY * scale;
+    const fillScreenY = crNow.top + (best.maxY - TRAIL_CROP_Y_MIN) * scale;
     TRAIL_CARDS.forEach((_, i) => {
       const el = cardEls.current[i];
       if (!el) return;
@@ -498,7 +619,7 @@ export function Trail({ edges }: { edges: Edges }) {
     );
 
     const run = (edges.footerRef.current?.offsetHeight ?? 0) - height * 0.5;
-    const endY = last.y * scale;
+    const endY = (last.y - TRAIL_CROP_Y_MIN) * scale;
     edges.footerFill.set(
       run > 24 ? clamp01((targetLocal - endY) / run) : targetLocal >= endY ? 1 : 0,
     );
@@ -507,7 +628,7 @@ export function Trail({ edges }: { edges: Edges }) {
       // Tip artboard coords (after footer embed clamp, still report path tip for placement).
       const tipX = best.x;
       const tipY = best.y;
-      const n = Math.round(progress * 1000);
+      const n = Math.round((total > 0 ? best.len / total : 0) * 1000);
       setDebugReadout((prev) => {
         if (
           prev &&
@@ -524,7 +645,7 @@ export function Trail({ edges }: { edges: Edges }) {
         };
       });
     }
-  }, [dotX, dotY, fills, edges, isDesktop, markerSize]);
+  }, [applyDrawProgress, dotX, dotY, fills, edges, isDesktop, markerSize]);
 
   useEffect(() => {
     const c = containerRef.current;
@@ -536,6 +657,7 @@ export function Trail({ edges }: { edges: Edges }) {
     ro.observe(c);
     if (edges.heroEdgeRef.current) ro.observe(edges.heroEdgeRef.current);
     if (edges.startRef.current) ro.observe(edges.startRef.current);
+    if (edges.bendRef.current) ro.observe(edges.bendRef.current);
     requestAnimationFrame(() => {
       measure();
       update();
@@ -575,7 +697,12 @@ export function Trail({ edges }: { edges: Edges }) {
   return (
     <div
       ref={containerRef}
-      className="relative mx-auto w-full max-w-[1920px] md:[aspect-ratio:1939.2/4052]"
+      className="relative mx-auto w-full max-w-[1920px]"
+      style={
+        isDesktop
+          ? ({ aspectRatio: `${ARTBOARD_W} / ${TRAIL_CROP_H}` } as React.CSSProperties)
+          : undefined
+      }
     >
       {DEBUG_PATH_STATIONS && isDesktop && (
         <button
@@ -598,10 +725,12 @@ export function Trail({ edges }: { edges: Edges }) {
       )}
       {isDesktop ? (
         <div className="absolute inset-0">
-          {/* Cobalt hike (measure + draw); untraveled spine is omitted */}
+          {/* Figma Frame 85 crop — topo clipped; path/tip may paint into the hero. */}
+          <Topo yMin={TRAIL_CROP_Y_MIN} viewH={TRAIL_CROP_H} />
+          {/* Period → lake lead-in, then GPS spine; untraveled spine omitted */}
           <svg
             className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible"
-            viewBox={`0 0 ${ARTBOARD_W} ${ARTBOARD_H}`}
+            viewBox={`0 ${TRAIL_CROP_Y_MIN} ${ARTBOARD_W} ${TRAIL_CROP_H}`}
             fill="none"
             aria-hidden="true"
           >
@@ -612,47 +741,52 @@ export function Trail({ edges }: { edges: Edges }) {
               strokeWidth={HIKE_STROKE}
               strokeLinecap="round"
               strokeLinejoin="round"
-              pathLength={1}
-              strokeDasharray="1 1"
-              strokeDashoffset={1}
             />
           </svg>
 
-          {TRAIL_CARDS.map((card, i) => (
-            <div
-              key={card.id}
-              ref={setCardEl(i)}
-              // First card sits over the spine + marker so nothing from the trail paints
-              // across its face; the card's own cobalt border stroke is the only path there.
-              className={
-                card.id === 'measurement-setup' ? 'absolute z-[35]' : 'absolute z-10'
-              }
-              style={{
-                left: `${(card.left / ARTBOARD_W) * 100}%`,
-                top: `${(card.top / ARTBOARD_H) * 100}%`,
-                width: `${(card.width / ARTBOARD_W) * 100}%`,
-                height: `${(card.height / ARTBOARD_H) * 100}%`,
-              }}
-            >
-              <TrailCard card={card} fill={fills[i]} />
-            </div>
-          ))}
+          {TRAIL_CARDS.map((card, i) => {
+            const sectionId = TRAIL_SECTION_CARD_IDS[card.id];
+            return (
+              <div
+                key={card.id}
+                id={sectionId}
+                ref={setCardEl(i)}
+                // First card sits over the spine + marker so nothing from the trail paints
+                // across its face; the card's own cobalt border stroke is the only path there.
+                className={
+                  card.id === 'measurement-setup' ? 'absolute z-[35]' : 'absolute z-10'
+                }
+                style={{
+                  left: `${(card.left / ARTBOARD_W) * 100}%`,
+                  top: `${((card.top - TRAIL_CROP_Y_MIN) / TRAIL_CROP_H) * 100}%`,
+                  width: `${(card.width / ARTBOARD_W) * 100}%`,
+                  height: `${(card.height / TRAIL_CROP_H) * 100}%`,
+                  scrollMarginTop: sectionId ? 88 : undefined,
+                }}
+              >
+                <TrailCard card={card} fill={fills[i]} />
+              </div>
+            );
+          })}
 
-          {/* Trip easter eggs — dots stay on the path once the hike passes them. */}
+          {/* Trip easter eggs — path dots stick; only the latest placard is visible. */}
           {len > 0 &&
             TRAIL_TRIP_MARKERS.map((marker, i) => {
               const anchor = tripAnchors.current[i];
               if (!anchor) return null;
-              const show = tripReached[i];
+              const reached = tripReached[i];
+              const showPlacard = i === activeTripIndex;
               const labelOnLeft = marker.side === 'left';
               const showDot = marker.dot !== false;
               // Finish marker rides the tip (incl. footer park) so end + Sandfly coincide.
               const atFinish = marker.id === 'sandfly';
               // Clear the tip disk + hike stroke so copy never sits on the path.
               const labelGap = markerSize / 2 + HIKE_STROKE + 10;
+              const placardEase = [0.23, 1, 0.32, 1] as const;
               return (
                 <motion.div
                   key={marker.id}
+                  data-trip-id={marker.id}
                   aria-hidden="true"
                   className={
                     atFinish
@@ -664,21 +798,12 @@ export function Trail({ edges }: { edges: Edges }) {
                       ? { x: dotX, y: dotY }
                       : {
                           left: `${(anchor.x / ARTBOARD_W) * 100}%`,
-                          top: `${(anchor.y / ARTBOARD_H) * 100}%`,
+                          top: `${((anchor.y - TRAIL_CROP_Y_MIN) / TRAIL_CROP_H) * 100}%`,
                         }
                   }
                 >
-                  <motion.div
+                  <div
                     className="relative flex items-center justify-center"
-                    initial={false}
-                    animate={
-                      show ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.65 }
-                    }
-                    transition={
-                      reduceMotion
-                        ? { duration: 0 }
-                        : { duration: 0.2, ease: [0.23, 1, 0.32, 1] }
-                    }
                     style={{
                       pointerEvents: 'none',
                       width: markerSize,
@@ -692,9 +817,22 @@ export function Trail({ edges }: { edges: Edges }) {
                     }}
                   >
                     {showDot ? (
-                      <span className="block size-full shrink-0 rounded-full bg-cobalt" />
+                      <motion.span
+                        className="block size-full shrink-0 rounded-full bg-cobalt"
+                        initial={false}
+                        animate={
+                          reached
+                            ? { opacity: 1, scale: 1 }
+                            : { opacity: 0, scale: 0.85 }
+                        }
+                        transition={
+                          reduceMotion
+                            ? { duration: 0 }
+                            : { duration: 0.45, ease: placardEase }
+                        }
+                      />
                     ) : null}
-                    <span
+                    <motion.span
                       className={`${TRIP_CARD_CLASS} absolute top-1/2 -translate-y-1/2 text-left max-md:hidden ${
                         labelOnLeft ? 'right-full' : 'left-full'
                       } ${
@@ -706,6 +844,19 @@ export function Trail({ edges }: { edges: Edges }) {
                         labelOnLeft
                           ? { marginRight: labelGap }
                           : { marginLeft: labelGap }
+                      }
+                      initial={false}
+                      animate={
+                        showPlacard
+                          ? { opacity: 1, scale: 1, y: '-50%' }
+                          : { opacity: 0, scale: 0.985, y: '-50%' }
+                      }
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : showPlacard
+                            ? { duration: 0.9, ease: placardEase }
+                            : { duration: 0.75, ease: placardEase }
                       }
                     >
                       {marker.title && marker.body ? (
@@ -729,17 +880,17 @@ export function Trail({ edges }: { edges: Edges }) {
                           </span>
                         </>
                       )}
-                    </span>
-                  </motion.div>
+                    </motion.span>
+                  </div>
                 </motion.div>
               );
             })}
 
           {len > 0 && (
-            <motion.div
+            <div
+              ref={tipRef}
               aria-hidden="true"
-              style={{ x: dotX, y: dotY }}
-              className="pointer-events-none absolute left-0 top-0 z-30"
+              className="pointer-events-none absolute left-0 top-0 z-30 will-change-transform"
             >
               {!reduceMotion && (
                 <motion.div
@@ -750,13 +901,13 @@ export function Trail({ edges }: { edges: Edges }) {
                     left: -markerSize / 2,
                     top: -markerSize / 2,
                   }}
-                  initial={{ scale: 1, opacity: 0.55 }}
-                  animate={{ scale: 2.4, opacity: 0 }}
+                  initial={{ scale: 1, opacity: 0.9 }}
+                  animate={{ scale: 1.75, opacity: 0 }}
                   transition={{
-                    duration: 1.8,
+                    duration: 1.4,
                     ease: [0.23, 1, 0.32, 1],
                     repeat: Infinity,
-                    repeatDelay: 0.4,
+                    repeatDelay: 0,
                   }}
                 />
               )}
@@ -776,16 +927,25 @@ export function Trail({ edges }: { edges: Edges }) {
                     : 0,
                 }}
               />
-            </motion.div>
+            </div>
           )}
         </div>
       ) : (
         <div className="relative z-10 flex flex-col gap-8 px-4 pb-16 pt-8">
-          {TRAIL_CARDS.map((card, i) => (
-            <div key={card.id} ref={setCardEl(i)} className="w-full">
-              <TrailCard card={card} fill={fills[i]} />
-            </div>
-          ))}
+          {TRAIL_CARDS.map((card, i) => {
+            const sectionId = TRAIL_SECTION_CARD_IDS[card.id];
+            return (
+              <div
+                key={card.id}
+                id={sectionId}
+                ref={setCardEl(i)}
+                className="w-full"
+                style={{ scrollMarginTop: sectionId ? 88 : undefined }}
+              >
+                <TrailCard card={card} fill={fills[i]} />
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

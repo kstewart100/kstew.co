@@ -46,6 +46,8 @@ export default {
         /* Trail homepage (/v2) palette — warm neutrals (paper + mist), cool accents */
         paper: '#f4efe6',
         cobalt: '#2f48d8',
+        /* ~8% cobalt into white — light wash in the same hue family */
+        'cobalt-wash': '#eef0fc',
         'cobalt-bright': '#1f5fe0',
         navy: '#0b3b8c',
         ink: '#131b3d',
