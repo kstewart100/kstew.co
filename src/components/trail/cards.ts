@@ -61,8 +61,8 @@ export const TRAIL_CARDS: TrailCardData[] = [
     kind: 'work',
     logo: 'google',
     title:
-      'Simplifying a migration for millions of Google Ads accounts',
-    href: '/simplifying-a-migration-for-millions-of-google-ads-accounts',
+      'Simplifying a Google Ads migration at scale',
+    href: '/simplifying-a-google-ads-migration-at-scale',
     left: 743,
     // Equally spaced between first (−407.5) and last (3600): step 4007.5/6.
     top: 260.42,

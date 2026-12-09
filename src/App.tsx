@@ -24,7 +24,7 @@ const CASE_STUDY_PAGES: Record<string, React.ReactElement> = {
   'getting-25-percent-more-advertisers-through-a-step-many-skip': (
     <MeasurementSetup />
   ),
-  'simplifying-a-migration-for-millions-of-google-ads-accounts': (
+  'simplifying-a-google-ads-migration-at-scale': (
     <ConversionGoalUpdates />
   ),
   'naming-a-brand-lift-metric-that-89-percent-of-users-understood': (

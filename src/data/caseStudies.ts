@@ -24,12 +24,12 @@ export const caseStudies: CaseStudy[] = [
       'Conversion measurement is the backbone of Google Ads automated bidding—yet more than a quarter of advertisers historically launched without it. Elevating setup into onboarding with plain-language guidance drove a ~25% lift in completion.',
   },
   {
-    slug: 'simplifying-a-migration-for-millions-of-google-ads-accounts',
+    slug: 'simplifying-a-google-ads-migration-at-scale',
     label: 'Google',
     title:
-      'Simplifying a migration for millions of Google Ads accounts',
+      'Simplifying a Google Ads migration at scale',
     pageTitle:
-      'Simplifying a migration for millions of Google Ads accounts — Kyle Stewart',
+      'Simplifying a Google Ads migration at scale — Kyle Stewart',
     previewImage: '/images/case-studies/conversion-goal-updates/hero.png',
     description:
       'When Universal Analytics retired, advertisers across millions of Google Ads accounts had to switch conversion goals without disrupting live campaigns. Content design turned row-by-row updates into a clear recommendation to review and approve.',
@@ -61,7 +61,7 @@ export const CASE_STUDY_REDIRECTS: Record<string, string> = {
   'measurement-setup':
     'getting-25-percent-more-advertisers-through-a-step-many-skip',
   'conversion-goal-updates':
-    'simplifying-a-migration-for-millions-of-google-ads-accounts',
+    'simplifying-a-google-ads-migration-at-scale',
   'flexible-lift-confidence':
     'naming-a-brand-lift-metric-that-89-percent-of-users-understood',
   'expert-scheduling': 'clearing-the-last-step-before-tax-experts-get-hired',

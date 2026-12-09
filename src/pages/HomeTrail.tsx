@@ -2,6 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { motion, useMotionValue, type MotionValue } from 'framer-motion';
 
 import { TRAIL_CARDS } from '../components/trail/cards';
+import { FirstLoadIntro } from '../components/trail/FirstLoadIntro';
 import { ARTBOARD_W, TRAIL_CROP_Y_MIN } from '../components/trail/pathData';
 import { Trail, type Edges } from '../components/trail/Trail';
 import { TrailFooter, TrailNav, TRAIL_RAIL } from '../components/trail/TrailChrome';
@@ -67,6 +68,7 @@ export function HomeTrail() {
         } as React.CSSProperties
       }
     >
+      <FirstLoadIntro />
       <TrailScrollSpy rootRef={mainRef} />
       <TrailNav veilTargetRef={heroRef} />
 
@@ -171,16 +173,16 @@ export function HomeTrail() {
           {/* Midway between the nav and the first card; left edge matches that card. */}
           <div className={`${TRAIL_RAIL} home-trail__hero-copy`}>
             {/* Optical hang: L stem (not glyph box) shares the logo / first-card edge. */}
-            <div className="home-trail__hero-type relative max-w-[min(54rem,64vw)]">
+            <div className="home-trail__hero-type relative max-w-full md:max-w-[min(54rem,64vw)]">
               <h1 className="home-trail__hero-headline text-snow">
-                <span className="block">Lead with</span>
-                <span className="block home-trail__hero-headline-line2">
+                <span className="block whitespace-nowrap">Lead with</span>
+                <span className="block whitespace-nowrap home-trail__hero-headline-line2">
                   the story
                   <span
                     ref={startRef}
                     aria-hidden="true"
                     data-departed="false"
-                    className="relative ml-[0.06em] inline-block size-[0.12em] box-border border-[0.02em] border-transparent bg-cobalt align-baseline data-[departed=true]:border-cobalt data-[departed=true]:bg-paper"
+                    className="home-trail__hero-period relative ml-[0.06em] inline-block box-border border-transparent bg-cobalt align-baseline data-[departed=true]:border-cobalt data-[departed=true]:bg-paper"
                   />
                 </span>
               </h1>

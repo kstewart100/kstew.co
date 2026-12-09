@@ -347,6 +347,25 @@ body {
 }
 
 /*
+ * Trail start square — match the desktop tip size on mobile (desktop is ~16px
+ * at mid widths via 0.12em of the display size; mobile type would otherwise
+ * shrink the period/tip to ~9px against a hard 6px stroke).
+ */
+.home-trail__hero-period {
+  width: 1rem;
+  height: 1rem;
+  border-width: 2px;
+}
+
+@media (min-width: 768px) {
+  .home-trail__hero-period {
+    width: 0.12em;
+    height: 0.12em;
+    border-width: 0.02em;
+  }
+}
+
+/*
  * Line subcopy up with the headline L stem (Hanken 0.059em − Inconsolata L 0.063em).
  */
 .home-trail__hero-subcopy {
@@ -900,6 +919,13 @@ body {
 
 html.pt-animating {
   overflow-x: hidden;
+}
+
+/* First-load trail intro — freeze scroll while the overlay plays */
+html.trail-intro-lock,
+html.trail-intro-lock body {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

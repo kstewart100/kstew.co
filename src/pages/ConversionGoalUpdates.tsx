@@ -25,7 +25,7 @@ export function ConversionGoalUpdates() {
         <>
           <CaseStudyHeroV2
             bandRef={bandRef}
-            title="Simplifying a migration for millions of Google Ads accounts"
+            title="Simplifying a Google Ads migration at scale"
             src="/images/case-studies/conversion-goal-updates/hero.png"
             alt="Review and save recommended Google Analytics 4 conversion settings in Google Ads"
             meta={
@@ -436,7 +436,7 @@ export function ConversionGoalUpdates() {
             </ul>
           </CaseStudyColumn>
 
-          <CaseStudyNavV2 slug="simplifying-a-migration-for-millions-of-google-ads-accounts" />
+          <CaseStudyNavV2 slug="simplifying-a-google-ads-migration-at-scale" />
         </>
       )}
     </CaseStudyShellV2>

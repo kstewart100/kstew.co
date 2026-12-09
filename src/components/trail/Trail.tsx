@@ -265,6 +265,110 @@ function leadInPath(from: Pt, via?: Pt | null): string {
   return catmullToPath(alignLeadInToLake(pts), LAKE_JOIN_TANGENT);
 }
 
+/**
+ * Mobile spine: desktop GPS from the lake join → Sandfly, fitted into the
+ * period→footer column. Same hike shape as desktop (no topo lock, no invented S).
+ */
+function buildMobileTrailPath(
+  pathEl: SVGPathElement,
+  from: Pt,
+  to: Pt,
+  width: number,
+): string {
+  pathEl.setAttribute('d', HIKE_FULL_PATH_D);
+  const total = pathEl.getTotalLength();
+  if (!(total > 0)) return '';
+
+  // Match desktop: skip the Te Anau Downs boat approach; start at the lake join.
+  const probe = Math.max(total / 2000, 1);
+  let joinLen = 0;
+  let bestD = Infinity;
+  for (let dist = 0; dist <= total; dist += probe) {
+    const p = pathEl.getPointAtLength(dist);
+    const d = (p.x - LAKE_JOIN.x) ** 2 + (p.y - LAKE_JOIN.y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      joinLen = dist;
+    }
+  }
+
+  const raw: Pt[] = [];
+  const span = Math.max(total - joinLen, 1);
+  const step = Math.max(span / 700, 2);
+  for (let dist = joinLen; dist <= total; dist += step) {
+    const p = pathEl.getPointAtLength(dist);
+    raw.push({ x: p.x, y: p.y });
+  }
+  const end = pathEl.getPointAtLength(total);
+  const lastRaw = raw[raw.length - 1];
+  if (!lastRaw || lastRaw.x !== end.x || lastRaw.y !== end.y) {
+    raw.push({ x: end.x, y: end.y });
+  }
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of raw) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const srcW = Math.max(maxX - minX, 1);
+  const srcH = Math.max(maxY - minY, 1);
+
+  // Fit into a padded column with slack so we can nudge toward the period
+  // without ever pushing a meander past the side edges.
+  const padX = Math.max(width * 0.12, 40);
+  const left = padX;
+  const right = width - padX;
+  const destW = Math.max(right - left, 40);
+  const destH = Math.max(to.y - from.y, 80);
+  const drawnW = destW * 0.82;
+  const sx = drawnW / srcW;
+  const sy = destH / srcH;
+  const ox = left + (destW - drawnW) / 2;
+
+  let hike = raw.map((p) => ({
+    x: ox + (p.x - minX) * sx,
+    y: from.y + (p.y - minY) * sy,
+  }));
+
+  // Nudge toward the period X as far as the side pads allow.
+  const dxIdeal = from.x - hike[0].x;
+  let mnx = Infinity;
+  let mxx = -Infinity;
+  for (const p of hike) {
+    const x = p.x + dxIdeal;
+    if (x < mnx) mnx = x;
+    if (x > mxx) mxx = x;
+  }
+  let dx = dxIdeal;
+  if (mnx < left) dx += left - mnx;
+  if (mxx + (dx - dxIdeal) > right) dx -= mxx + (dx - dxIdeal) - right;
+  hike = hike.map((p) => ({ x: p.x + dx, y: p.y }));
+
+  const clampX = (x: number) => Math.min(right, Math.max(left, x));
+  const mapped: Pt[] = [from];
+  for (const p of hike) {
+    mapped.push({ x: clampX(p.x), y: p.y });
+  }
+
+  // Tiny footer park if the scaled finish isn’t already on the edge stroke.
+  const last = mapped[mapped.length - 1];
+  if (last && Math.abs(last.y - to.y) > 1) {
+    mapped.push({ x: clampX(last.x), y: to.y });
+  }
+
+  // Polyline keeps the GPS kinks — Catmull would polish them into another “perfect” S.
+  const parts = [`M${mapped[0].x.toFixed(2)} ${mapped[0].y.toFixed(2)}`];
+  for (let i = 1; i < mapped.length; i++) {
+    parts.push(`L${mapped[i].x.toFixed(2)} ${mapped[i].y.toFixed(2)}`);
+  }
+  return parts.join('');
+}
+
 /** GPS spine from the lake join through Sandfly (sampled from HIKE_FULL_PATH_D). */
 function hikeTailFromLake(pathEl: SVGPathElement): string {
   pathEl.setAttribute('d', HIKE_FULL_PATH_D);
@@ -308,6 +412,8 @@ export function Trail({ edges }: { edges: Edges }) {
   const tripAnchors = useRef<TripAnchor[]>([]);
   const hikeTailRef = useRef<string | null>(null);
   const scaleRef = useRef(1);
+  /** Subtracted from path Y when converting to container-local px (artboard crop on desktop). */
+  const pathY0Ref = useRef(TRAIL_CROP_Y_MIN);
   const viewport = useRef({ top: 0, height: 900, scrollTop: 0 });
   const [len, setLen] = useState(0);
   const [pathD, setPathD] = useState(HIKE_FULL_PATH_D);
@@ -362,15 +468,119 @@ export function Trail({ edges }: { edges: Edges }) {
     const path = pathRef.current;
     if (!c) return;
 
-    const width = c.getBoundingClientRect().width;
+    const cr = c.getBoundingClientRect();
+    const width = cr.width;
+    const startEl = edges.startRef.current;
+
+    // —— Mobile: page-pixel spine from the period to the footer ——
+    if (!isDesktop) {
+      scaleRef.current = 1;
+      pathY0Ref.current = 0;
+      tripAnchors.current = [];
+      setTripReached(TRAIL_TRIP_MARKERS.map(() => false));
+      setDebugReadout(null);
+
+      if (!startEl || !path) {
+        pathLen.current = 0;
+        setLen(0);
+        samples.current = [];
+        heroCross.current = null;
+        return;
+      }
+
+      const s = startEl.getBoundingClientRect();
+      const size = Math.round(Math.max(s.width, s.height));
+      setMarkerSize((prev) => (prev === size ? prev : size));
+      const from = {
+        x: s.left + s.width / 2 - cr.left,
+        y: s.top + s.height / 2 - cr.top,
+      };
+      const footerEl = edges.footerRef.current;
+      const footerRect = footerEl?.getBoundingClientRect();
+      const to = {
+        x: width * 0.5,
+        y: footerRect
+          ? footerRect.top + FOOTER_EDGE_H / 2 - cr.top
+          : cr.height + 48,
+      };
+
+      const d = buildMobileTrailPath(path, from, to, width);
+      setPathD(d);
+      path.setAttribute('d', d);
+      const total = path.getTotalLength();
+      pathLen.current = total;
+      setLen(total);
+
+      const step = Math.max(total / 400, 2);
+      const pts: Sample[] = [];
+      for (let dist = 0; dist <= total; dist += step) {
+        const p = path.getPointAtLength(dist);
+        if (!pts.length) {
+          pts.push({ len: dist, x: p.x, y: p.y, key: 0, maxY: p.y });
+        } else {
+          const prev = pts[pts.length - 1];
+          pts.push({
+            len: dist,
+            x: p.x,
+            y: p.y,
+            key: advanceSeekKey(prev.key, p.y - prev.y, dist - prev.len),
+            maxY: Math.max(prev.maxY, p.y),
+          });
+        }
+      }
+      const end = path.getPointAtLength(total);
+      const prev = pts[pts.length - 1];
+      if (!prev || prev.len < total) {
+        pts.push({
+          len: total,
+          x: end.x,
+          y: end.y,
+          key: prev
+            ? advanceSeekKey(prev.key, end.y - prev.y, total - prev.len)
+            : 0,
+          maxY: prev ? Math.max(prev.maxY, end.y) : end.y,
+        });
+      }
+      samples.current = pts;
+
+      const edgeEl = edges.heroEdgeRef.current;
+      const edgeY = edgeEl
+        ? edgeEl.getBoundingClientRect().top + edgeEl.offsetHeight / 2 - cr.top
+        : 0;
+      let cross: Sample | null = null;
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i - 1].y < edgeY && pts[i].y >= edgeY) {
+          const t = (edgeY - pts[i - 1].y) / (pts[i].y - pts[i - 1].y || 1);
+          cross = {
+            len: pts[i - 1].len + t * (pts[i].len - pts[i - 1].len),
+            x: pts[i - 1].x + t * (pts[i].x - pts[i - 1].x),
+            y: edgeY,
+            key: pts[i - 1].key + t * (pts[i].key - pts[i - 1].key),
+            maxY: Math.max(pts[i - 1].maxY, edgeY),
+          };
+          break;
+        }
+      }
+      heroCross.current = cross ? cross.len : null;
+
+      const page = c.parentElement?.getBoundingClientRect() ?? cr;
+      const finish = pts[pts.length - 1];
+      edges.heroOrigin.set(
+        (cr.left - page.left + (cross ? cross.x : from.x)) / page.width,
+      );
+      edges.footerOrigin.set(
+        (cr.left - page.left + (finish?.x ?? to.x)) / page.width,
+      );
+      return;
+    }
+
+    // —— Desktop: period → bend → lake join, then GPS to Sandfly ——
     const scale = width / ARTBOARD_W;
     scaleRef.current = scale;
-    const cr = c.getBoundingClientRect();
+    pathY0Ref.current = TRAIL_CROP_Y_MIN;
 
-    // Build path: period → bend (under copy) → lake join, then GPS to Sandfly.
     let d = HIKE_FULL_PATH_D;
-    const startEl = edges.startRef.current;
-    if (startEl && isDesktop && path) {
+    if (startEl && path) {
       const s = startEl.getBoundingClientRect();
       const size = Math.round(Math.max(s.width, s.height));
       setMarkerSize((prev) => (prev === size ? prev : size));
@@ -394,14 +604,12 @@ export function Trail({ edges }: { edges: Edges }) {
     }
     setPathD(d);
 
-    if (!path || !isDesktop) {
+    if (!path) {
       pathLen.current = 0;
       setLen(0);
       samples.current = [];
       tripAnchors.current = [];
       heroCross.current = null;
-      setTripReached(TRAIL_TRIP_MARKERS.map(() => false));
-      setDebugReadout(null);
       edges.heroOrigin.set((HERO_ORIGIN_FALLBACK_X * scale) / Math.max(width, 1));
       edges.footerOrigin.set((WAYPOINTS.finish.x * scale) / Math.max(width, 1));
       return;
@@ -497,8 +705,8 @@ export function Trail({ edges }: { edges: Edges }) {
     const mid = top + height * 0.5;
 
     const pts = samples.current;
-    if (!isDesktop || !pts.length) {
-      // Same pattern: fill from pointer Y (mid stands in) through each card box.
+    if (!pts.length) {
+      // Path not ready yet — fill cards from mid-viewport as a stand-in.
       TRAIL_CARDS.forEach((_, i) => {
         const el = cardEls.current[i];
         if (!el) return;
@@ -519,21 +727,23 @@ export function Trail({ edges }: { edges: Edges }) {
       setTripReached((prev) => (prev.some(Boolean) ? TRAIL_TRIP_MARKERS.map(() => false) : prev));
       const startEl = edges.startRef.current;
       if (startEl) startEl.dataset.departed = 'false';
+      if (tipRef.current) tipRef.current.style.opacity = '';
       applyScrollSpyClearanceFade();
       return;
     }
 
     const scale = scaleRef.current;
+    const pathY0 = pathY0Ref.current;
     const crNow = c.getBoundingClientRect();
     const { scrollTop } = viewport.current;
     const targetLocal = mid - crNow.top;
     const first = pts[0];
     const last = pts[pts.length - 1];
     // Mid-viewport path Y, and the (constant) mid Y at scrollTop=0.
-    const midSeekY = TRAIL_CROP_Y_MIN + targetLocal / scale;
+    const midSeekY = pathY0 + targetLocal / scale;
     const midAtTop = height * 0.5 - (crNow.top - top + scrollTop);
     // Start on the Get out. period; catch up to mid-tracking over the intro scroll gap.
-    const firstLocalY = (first.y - TRAIL_CROP_Y_MIN) * scale;
+    const firstLocalY = (first.y - pathY0) * scale;
     const introPx = Math.max(midAtTop - firstLocalY, 1);
     const introT = clamp01(scrollTop / introPx);
     const seekY = first.y + introT * (midSeekY - first.y);
@@ -579,7 +789,7 @@ export function Trail({ edges }: { edges: Edges }) {
     // Position the marker from the SVG CTM so it shares the hike tip's screen transform.
     const path = pathRef.current;
     let localX = best.x * scale;
-    let localY = (best.y - TRAIL_CROP_Y_MIN) * scale;
+    let localY = (best.y - pathY0) * scale;
     if (path) {
       const tip = path.getPointAtLength(Math.min(best.len, total));
       const svg = path.ownerSVGElement;
@@ -621,6 +831,24 @@ export function Trail({ edges }: { edges: Edges }) {
     // Imperative tip transform — same turn as stroke dash (Framer x/y lagged the path).
     if (tipRef.current) {
       tipRef.current.style.transform = `translate3d(${localX}px, ${localY}px, 0)`;
+      // Mobile weave can cross card faces — hide the tip while it's over a card.
+      if (!isDesktop) {
+        const tipScreenX = crNow.left + localX;
+        const tipScreenY = crNow.top + localY;
+        const tipR = markerSize / 2;
+        const overCard = cardEls.current.some((el) => {
+          if (!el) return false;
+          const r = el.getBoundingClientRect();
+          const cx = Math.max(r.left, Math.min(tipScreenX, r.right));
+          const cy = Math.max(r.top, Math.min(tipScreenY, r.bottom));
+          const dx = tipScreenX - cx;
+          const dy = tipScreenY - cy;
+          return dx * dx + dy * dy < tipR * tipR;
+        });
+        tipRef.current.style.opacity = overCard ? '0' : '';
+      } else if (tipRef.current.style.opacity) {
+        tipRef.current.style.opacity = '';
+      }
     }
     dotX.set(localX);
     // CTM already accounts for the crop viewBox; fallbacks above do too.
@@ -650,7 +878,7 @@ export function Trail({ edges }: { edges: Edges }) {
 
     // Fill from the farthest-down path Y so far (not the tip's raw Y). Uphill snakes
     // hold the fill line; it only advances as the point reaches new lows on the path.
-    const fillScreenY = crNow.top + (best.maxY - TRAIL_CROP_Y_MIN) * scale;
+    const fillScreenY = crNow.top + (best.maxY - pathY0) * scale;
     TRAIL_CARDS.forEach((_, i) => {
       const el = cardEls.current[i];
       if (!el) return;
@@ -665,7 +893,7 @@ export function Trail({ edges }: { edges: Edges }) {
     );
 
     const run = (edges.footerRef.current?.offsetHeight ?? 0) - height * 0.5;
-    const endY = (last.y - TRAIL_CROP_Y_MIN) * scale;
+    const endY = (last.y - pathY0) * scale;
     edges.footerFill.set(
       run > 24 ? clamp01((targetLocal - endY) / run) : targetLocal >= endY ? 1 : 0,
     );
@@ -704,9 +932,15 @@ export function Trail({ edges }: { edges: Edges }) {
     if (edges.heroEdgeRef.current) ro.observe(edges.heroEdgeRef.current);
     if (edges.startRef.current) ro.observe(edges.startRef.current);
     if (edges.bendRef.current) ro.observe(edges.bendRef.current);
+    if (edges.footerRef.current) ro.observe(edges.footerRef.current);
     requestAnimationFrame(() => {
       measure();
       update();
+      // Cards finish layout a frame later on mobile — rebuild the weave then.
+      requestAnimationFrame(() => {
+        measure();
+        update();
+      });
     });
     return () => ro.disconnect();
   }, [measure, update, edges, isDesktop]);
@@ -743,7 +977,7 @@ export function Trail({ edges }: { edges: Edges }) {
   return (
     <div
       ref={containerRef}
-      className="relative mx-auto w-full max-w-[1920px]"
+      className="relative mx-auto w-full max-w-[1920px] overflow-visible"
       style={
         isDesktop
           ? ({ aspectRatio: `${ARTBOARD_W} / ${TRAIL_CROP_H}` } as React.CSSProperties)
@@ -978,21 +1212,103 @@ export function Trail({ edges }: { edges: Edges }) {
           )}
         </div>
       ) : (
-        <div className="relative z-10 flex flex-col gap-8 px-4 pb-16 pt-8">
-          {TRAIL_CARDS.map((card, i) => {
-            const sectionId = TRAIL_SECTION_CARD_IDS[card.id];
-            return (
+        <div className="relative overflow-visible">
+          {/* Soft topo wash — moderate crop; side fade so loops don’t read as running off-screen. */}
+          <div
+            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+            aria-hidden="true"
+            style={{
+              maskImage:
+                'linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%)',
+              WebkitMaskImage:
+                'linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%)',
+            }}
+          >
+            <img
+              src="/images/trail/contours-geo.svg?v=21"
+              alt=""
+              className="absolute left-1/2 top-0 w-[min(1600px,400%)] max-w-none -translate-x-1/2 -translate-y-[30%] opacity-[0.5]"
+              style={{ height: 'auto' }}
+              decoding="async"
+            />
+          </div>
+
+          {/* Period → footer spine (simple weave; scroll-draws like desktop). */}
+          <svg
+            className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              ref={pathRef}
+              d={pathD}
+              stroke="#2F48D8"
+              strokeWidth={HIKE_STROKE}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+
+          <div className="relative z-10 flex flex-col gap-24 px-4 pb-16 pt-8">
+            {TRAIL_CARDS.map((card, i) => {
+              const sectionId = TRAIL_SECTION_CARD_IDS[card.id];
+              return (
+                <div
+                  key={card.id}
+                  id={sectionId}
+                  ref={setCardEl(i)}
+                  className="w-full"
+                  style={{ scrollMarginTop: sectionId ? 88 : undefined }}
+                >
+                  <TrailCard card={card} fill={fills[i]} />
+                </div>
+              );
+            })}
+          </div>
+
+          {len > 0 && (
+            <div
+              ref={tipRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 z-30 will-change-transform"
+            >
+              {!reduceMotion && (
+                <motion.div
+                  className={`absolute bg-cobalt ${departed ? 'rounded-full' : ''}`}
+                  style={{
+                    width: markerSize,
+                    height: markerSize,
+                    left: -markerSize / 2,
+                    top: -markerSize / 2,
+                  }}
+                  initial={{ scale: 1, opacity: 0.9 }}
+                  animate={{ scale: 1.75, opacity: 0 }}
+                  transition={{
+                    duration: 1.4,
+                    ease: [0.23, 1, 0.32, 1],
+                    repeat: Infinity,
+                    repeatDelay: 0,
+                  }}
+                />
+              )}
               <div
-                key={card.id}
-                id={sectionId}
-                ref={setCardEl(i)}
-                className="w-full"
-                style={{ scrollMarginTop: sectionId ? 88 : undefined }}
-              >
-                <TrailCard card={card} fill={fills[i]} />
-              </div>
-            );
-          })}
+                className={
+                  departed
+                    ? 'relative box-border rounded-full border-cobalt bg-paper'
+                    : 'relative bg-cobalt'
+                }
+                style={{
+                  width: markerSize,
+                  height: markerSize,
+                  marginLeft: -markerSize / 2,
+                  marginTop: -markerSize / 2,
+                  borderWidth: departed
+                    ? Math.max(2, Math.round(markerSize * 0.18))
+                    : 0,
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>
