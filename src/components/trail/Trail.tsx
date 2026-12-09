@@ -47,6 +47,49 @@ const HIKE_STROKE = 6;
 /** Fallback tip size until the Get out. period is measured. */
 const MARKER_SIZE_FALLBACK = 28;
 
+/**
+ * Fade Glade Wharf (and any left-rail trip marker) this many px before its
+ * top edge reaches the scrollspy — so the spy doesn’t look like it covers it.
+ */
+const SPY_CLEARANCE_FADE_PX = 28;
+
+/** Soften a trip marker as it rises into the fixed left scrollspy. */
+function applyScrollSpyClearanceFade() {
+  const spy = document.querySelector<HTMLElement>('[data-trail-scrollspy]');
+  const glade = document.querySelector<HTMLElement>('[data-trip-id="glade"]');
+  if (!glade) return;
+
+  const spyVisible =
+    !!spy &&
+    spy.getAttribute('aria-hidden') !== 'true' &&
+    window.matchMedia('(min-width: 1024px)').matches;
+
+  if (!spyVisible || !spy) {
+    glade.style.opacity = '';
+    glade.style.transition = '';
+    return;
+  }
+
+  const marker = glade.getBoundingClientRect();
+  const placard = glade.querySelector<HTMLElement>('[data-trip-placard]');
+  const placardRect = placard?.getBoundingClientRect();
+  const left = Math.min(marker.left, placardRect?.left ?? marker.left);
+  const right = Math.max(marker.right, placardRect?.right ?? marker.right);
+  const top = Math.min(marker.top, placardRect?.top ?? marker.top);
+  const spyRect = spy.getBoundingClientRect();
+
+  const horizontallyNear = left < spyRect.right + 8 && right > spyRect.left - 8;
+  let fade = 1;
+  if (horizontallyNear) {
+    const gap = top - spyRect.bottom;
+    if (gap <= 0) fade = 0;
+    else if (gap < SPY_CLEARANCE_FADE_PX) fade = gap / SPY_CLEARANCE_FADE_PX;
+  }
+
+  glade.style.transition = 'opacity 160ms linear';
+  glade.style.opacity = fade >= 0.995 ? '' : String(fade);
+}
+
 /** Path travel (in marker diameters) before the tip leaves the start square. */
 const START_LEAVE_DIAMETERS = 0.6;
 
@@ -476,6 +519,7 @@ export function Trail({ edges }: { edges: Edges }) {
       setTripReached((prev) => (prev.some(Boolean) ? TRAIL_TRIP_MARKERS.map(() => false) : prev));
       const startEl = edges.startRef.current;
       if (startEl) startEl.dataset.departed = 'false';
+      applyScrollSpyClearanceFade();
       return;
     }
 
@@ -601,6 +645,8 @@ export function Trail({ edges }: { edges: Edges }) {
           : nextReached,
       );
     }
+
+    applyScrollSpyClearanceFade();
 
     // Fill from the farthest-down path Y so far (not the tip's raw Y). Uphill snakes
     // hold the fill line; it only advances as the point reaches new lows on the path.
@@ -833,6 +879,7 @@ export function Trail({ edges }: { edges: Edges }) {
                       />
                     ) : null}
                     <motion.span
+                      data-trip-placard
                       className={`${TRIP_CARD_CLASS} absolute top-1/2 -translate-y-1/2 text-left max-md:hidden ${
                         labelOnLeft ? 'right-full' : 'left-full'
                       } ${

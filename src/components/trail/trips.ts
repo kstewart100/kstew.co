@@ -145,6 +145,7 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
     side: 'right',
     photo: 'boat',
     icons: ['boat'],
+    dot: false,
   },
   {
     id: 'glade',
@@ -199,7 +200,7 @@ export const TRAIL_TRIP_MARKERS: TripMarker[] = [
     body: 'Clear skies, pumping waterfalls.',
     side: 'right',
     photo: 'sandfly',
-    icons: ['waves'],
+    icons: ['trail-sign'],
   },
 ];
 
@@ -214,6 +215,8 @@ export const TRIP_CARD_CLASS =
   'inline-flex w-max max-w-[15.5rem] rounded-[12px] bg-paper px-3 py-2 text-[14px] leading-[1.6] text-cobalt shadow-[0px_8px_16px_rgba(19,27,61,0.14)]';
 
 export function tripIconSrc(name: TripIconName): string {
+  // Waterfall ships as a PNG mask (alpha silhouette); others are Material SVGs.
+  if (name === 'waterfall') return '/images/trail/icons/waterfall.png';
   return `/images/trail/icons/${name}.svg`;
 }
 

@@ -1,8 +1,17 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useTransform, type MotionValue } from 'framer-motion';
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+  type MotionValue,
+} from 'framer-motion';
 
 import type { TrailCardData } from './cards';
+import { SectionIcon, sectionIdForCard } from './sectionIcons';
+import { TRAIL_ICON_PX } from './TripIcon';
 
 /** Design-size card (artboard units) — SVG path scales with the laid-out box. */
 const CARD_W = 675;
@@ -21,22 +30,66 @@ const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
 const ELEV_SHADOW_HOVER =
   'hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-0.5';
 
+const WAKE_EASE = [0.23, 1, 0.32, 1] as const;
+
 /**
  * A card beside the Milford spine. Starts cobalt; a paper copy sits over it, clipped from
  * the bottom. Fill (0–1) tracks how far down the path the marker has reached through the
- * card. Cobalt strokes run from the top midpoint to both side edges, then descend with the
- * fill so each tip stays on the fill line.
+ * card. On impact, paper splashes in immediately (pond wake) and the cobalt outline flares
+ * to both side edges, then both descend with the tips on the fill line.
+ *
+ * Hover/focus also wakes any card to paper + blue outline (same language as ExploreCard),
+ * without undoing a scroll-driven fill once the tip has already passed.
  *
  * Type and padding use container query units so they scale with the artboard-sized box
  * (675×375 in Figma) instead of overflowing at narrower viewports.
  */
 export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionValue<number> }) {
-  // Hold paper fill until the cobalt outline has reached both side edges, then descend together.
-  const clipPath = useTransform(fill, (f) => {
-    const v = visualFillForPointer(f);
+  const reduceMotion = useReducedMotion();
+  const [active, setActive] = useState(false);
+  const [fineHover, setFineHover] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(hover: hover) and (pointer: fine)').matches
+      : true,
+  );
+  const hoverBoost = useMotionValue(0);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const sync = () => setFineHover(mq.matches);
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    // Touch / coarse pointers: hover can’t teach the wake; leave scroll fill alone.
+    if (!fineHover) {
+      hoverBoost.set(0);
+      return;
+    }
+    const controls = animate(hoverBoost, active ? 1 : 0, {
+      duration: reduceMotion ? 0 : active ? 0.55 : 0.4,
+      ease: WAKE_EASE,
+    });
+    return () => controls.stop();
+  }, [active, fineHover, hoverBoost, reduceMotion]);
+
+  // Scroll tip OR hover — whichever is farther — drives paper fill + outline.
+  const visualFill = useTransform([fill, hoverBoost], ([scroll, hover]) =>
+    Math.max(scroll as number, hover as number),
+  );
+  const clipPath = useTransform(visualFill, (f) => {
+    const v = splashFill(f);
     return `inset(0 0 ${(1 - v) * 100}% 0)`;
   });
-  const strokeOffset = useTransform(fill, (f) => 1 - borderProgressForFill(f));
+  const strokeOffset = useTransform(visualFill, (f) => 1 - borderProgressForFill(f));
+
+  const wakeProps = {
+    onMouseEnter: () => setActive(true),
+    onMouseLeave: () => setActive(false),
+    onFocus: () => setActive(true),
+    onBlur: () => setActive(false),
+  };
 
   const layers = (
     <>
@@ -53,7 +106,7 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
       </motion.div>
       <svg
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+        className="pointer-events-none absolute inset-0 h-full w-full overflow-visible text-cobalt transition-colors duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:text-cobalt-bright group-focus-visible:text-cobalt-bright"
         viewBox={`0 0 ${CARD_W} ${CARD_H}`}
         fill="none"
       >
@@ -61,7 +114,7 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
           <motion.path
             key={d}
             d={d}
-            stroke="#2F48D8"
+            stroke="currentColor"
             strokeWidth={BORDER + 1}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -75,10 +128,14 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
   );
 
   // Corner radius in cqi so it tracks card width the same way the SVG outline does.
-  const shellClass = `[container-type:inline-size] relative block h-full w-full rounded-[3.11cqi] ${ELEV_SHADOW} ${ELEV_SHADOW_HOVER} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375]`;
+  const shellClass = `group [container-type:inline-size] relative block h-full w-full rounded-[3.11cqi] ${ELEV_SHADOW} ${ELEV_SHADOW_HOVER} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375]`;
 
   if (card.kind === 'about' || !card.href) {
-    return <div className={shellClass}>{layers}</div>;
+    return (
+      <div className={shellClass} {...wakeProps}>
+        {layers}
+      </div>
+    );
   }
 
   const isExternal = /^https?:\/\//.test(card.href);
@@ -87,9 +144,10 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
     return (
       <a
         href={card.href}
-        className={`group ${shellClass}`}
+        className={shellClass}
         target="_blank"
         rel="noopener noreferrer"
+        {...wakeProps}
       >
         {layers}
       </a>
@@ -97,7 +155,7 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
   }
 
   return (
-    <Link to={card.href} className={`group ${shellClass}`}>
+    <Link to={card.href} className={shellClass} {...wakeProps}>
       {layers}
     </Link>
   );
@@ -172,47 +230,42 @@ function borderHalfSegments() {
   };
 }
 
-/** Pointer progress through the top band used to run the outline out to the side edges. */
-function edgeBand(): number {
-  const { T, r } = BORDER_SEGMENTS;
-  return (T + r) / CARD_H;
-}
-
 /**
- * Paper fill stays at 0 while the cobalt outline runs to the side edges; once the pointer
- * clears that band, fill resumes at the side-top level (equal to `f`) so the
- * fill line and stroke tips start descending together.
+ * Fraction of card height after the tip crosses the top edge before paper + outline
+ * finish. Tiny on purpose — reads as near-instant on contact.
  */
-function visualFillForPointer(f: number): number {
-  if (f <= edgeBand()) return 0;
-  return f;
+const IMPACT_BAND = 0.1;
+
+/**
+ * Near-instant wake: once the tip kisses the card's top edge, paper fills through the
+ * card over a few percent of travel — not the full tip descent.
+ */
+function splashFill(f: number): number {
+  if (f <= 0) return 0;
+  if (f >= IMPACT_BAND) return 1;
+  // Ease-out so the first pixels of contact dump most of the fill.
+  return 1 - Math.pow(1 - f / IMPACT_BAND, 3);
 }
 
 /**
- * Phase 1 (pointer in top band): cobalt outline runs top midpoint → both side edges.
- * Phase 2: tips descend with the visual fill line, meeting at the bottom midpoint.
+ * Outline tracks the same near-instant wake: flare to the side edges, then race down
+ * with the paper frontier and meet at the bottom midpoint.
  */
 function borderProgressForFill(f: number): number {
   const { top, corner, side, bottom, total, T, B, r } = BORDER_SEGMENTS;
   if (f <= 0) return 0;
-  if (f >= 1) return 1;
 
-  const edge = edgeBand();
   const atSide = top + corner;
   const sideTop = T + r;
   const sideBot = B - r;
+  const v = splashFill(f);
+  if (v >= 1) return 1;
 
-  // Phase 1 — reach the side edges before any paper fill.
-  if (f <= edge) {
-    return (atSide * (f / edge)) / total;
-  }
-
-  // Phase 2 — tip Y matches the visual fill frontier.
-  const v = visualFillForPointer(f);
   const fillY = v * CARD_H;
 
   if (fillY <= sideTop) {
-    return atSide / total;
+    const t = Math.min(Math.max(fillY / sideTop, 0), 1);
+    return (atSide * Math.pow(t, 0.25)) / total;
   }
   if (fillY < sideBot) {
     return (atSide + (fillY - sideTop)) / total;
@@ -222,7 +275,8 @@ function borderProgressForFill(f: number): number {
 }
 
 /**
- * Outer padding ≥ inner gap (both 6cqi). Related title stack stays tighter (2.4cqi).
+ * Outer padding ≥ inner gap (both 6cqi). Logo + title (or about body) stay top;
+ * section icon sits on the bottom edge — above the CTA when there is one.
  * Radius 21/675 ≈ 3.11cqi. Border stays 4px like Figma.
  */
 const BASE =
@@ -231,46 +285,61 @@ const BASE =
 function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolean }) {
   // Fill overlay is aria-hidden; keep it non-semantic so headings aren't duplicated.
   const Title = inverted ? 'p' : 'h2';
+  const section = sectionIdForCard(card);
 
   if (card.kind === 'about') {
     return (
-      <p className="min-h-0 text-[length:max(1rem,5.1cqi)] font-normal leading-[1.45]">
-        {card.body}
-      </p>
+      <div className="flex min-h-0 flex-col gap-[2.4cqi]">
+        <SectionIcon
+          section={section}
+          className="size-[18px]"
+          size={TRAIL_ICON_PX}
+          stroke={1.75}
+        />
+        <p className="min-h-0 text-[length:max(1rem,5.1cqi)] font-normal leading-[1.45]">
+          {card.body}
+        </p>
+      </div>
     );
   }
+
+  // Case studies inherit ExploreCard’s CTA; side/community keep their own labels.
+  const linkLabel = card.linkLabel ?? (card.href ? 'Read case study' : undefined);
 
   return (
     <>
       <div className="flex min-h-0 flex-col gap-[2.4cqi]">
         <Wordmark kind={card.logo} />
-        <Title className="text-[length:max(1.25rem,5.1cqi)] font-semibold leading-[1.12] tracking-[-0.02em]">
+        <Title className="text-[length:max(1.4rem,6.4cqi)] font-semibold leading-[1.1] tracking-[-0.025em]">
           {card.title}
         </Title>
       </div>
-      {card.linkLabel ? (
-        <p
-          className={`shrink-0 text-[length:max(1rem,4cqi)] font-medium leading-[1.35] ${
-            inverted ? 'text-cobalt' : 'text-paper'
-          }`}
-        >
-          {card.linkLabel}{' '}
-          <span className="inline-block transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-1">
-            →
-          </span>
-        </p>
-      ) : (
-        <p className="shrink-0 text-[length:max(1rem,4cqi)] font-normal leading-[1.35]">
-          {card.stat && <strong className="font-bold">{card.stat} </strong>}
-          {card.outcome}
-        </p>
-      )}
+      <div className="flex flex-col items-start gap-[1.6cqi]">
+        <SectionIcon
+          section={section}
+          className="size-[18px]"
+          size={TRAIL_ICON_PX}
+          stroke={1.75}
+        />
+        {linkLabel ? (
+          <p
+            className={`shrink-0 text-[length:max(1rem,4cqi)] font-medium leading-[1.35] ${
+              inverted ? 'text-cobalt' : 'text-paper'
+            }`}
+          >
+            {linkLabel}{' '}
+            <span className="inline-block transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-1">
+              →
+            </span>
+          </p>
+        ) : null}
+      </div>
     </>
   );
 }
 
-/** Shared cap height so Google / Intuit read at the same size. */
-const BRAND_MARK_H = 'h-[5cqi]';
+/** Brand mark — readable, still under the title’s weight. */
+const BRAND_MARK_H = 'h-[4.2cqi]';
 
 function Wordmark({ kind }: { kind?: TrailCardData['logo'] }) {
   if (kind === 'intuit') {
@@ -284,10 +353,18 @@ function Wordmark({ kind }: { kind?: TrailCardData['logo'] }) {
     );
   }
   if (kind === 'side') {
-    return <span className="text-[length:max(1rem,4cqi)] font-bold leading-none">Side projects</span>;
+    return (
+      <span className="text-[length:max(0.9375rem,3.8cqi)] font-semibold leading-none tracking-[-0.01em]">
+        Side projects
+      </span>
+    );
   }
   if (kind === 'community') {
-    return <span className="text-[length:max(1rem,4cqi)] font-bold leading-none">Community</span>;
+    return (
+      <span className="text-[length:max(0.9375rem,3.8cqi)] font-semibold leading-none tracking-[-0.01em]">
+        Community
+      </span>
+    );
   }
   if (kind === 'google') {
     return (

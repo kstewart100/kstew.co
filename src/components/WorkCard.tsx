@@ -9,7 +9,6 @@ export interface WorkCardProps {
   label: string;
   title: string;
   href: string;
-  outcome?: string;
   /** Footer CTA. Defaults to "Read case study". Pass null to hide. */
   linkLabel?: string | null;
 }
@@ -18,7 +17,6 @@ export function WorkCard({
   label,
   title,
   href,
-  outcome,
   linkLabel = 'Read case study',
 }: WorkCardProps) {
   return (
@@ -41,11 +39,6 @@ export function WorkCard({
       <h3 className="text-[22px] md:text-[28px] font-heading font-semibold text-current leading-snug">
         {title}
       </h3>
-      {outcome ? (
-        <p className="mt-4 font-body text-[18px] leading-snug text-current/70">
-          {outcome}
-        </p>
-      ) : null}
       {linkLabel ? (
         <p className="mt-auto pt-8 font-body text-[18px] font-medium leading-snug text-current">
           {linkLabel}{' '}

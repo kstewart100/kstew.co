@@ -45,15 +45,20 @@ export default {
         'color-status-final-text': 'var(--color-status-final-text)',
         /* Trail homepage (/v2) palette — warm neutrals (paper + mist), cool accents */
         paper: '#f4efe6',
+        /* Warm near-white, lighter than paper — elevated document surfaces */
+        sheet: '#fefcf8',
         cobalt: '#2f48d8',
         /* ~8% cobalt into white — light wash in the same hue family */
         'cobalt-wash': '#eef0fc',
-        'cobalt-bright': '#1f5fe0',
+        /* Punchy sky blue — hover outline against resting cobalt */
+        'cobalt-bright': '#5BA3FF',
         navy: '#0b3b8c',
         ink: '#131b3d',
         lime: '#d7f25a',
         /* Warm mist, a step below paper so edge tracks / focus rings still read */
-        mist: '#e5ddd0',
+        mist: '#e8e2d9',
+        /* Warm recessed fill (table heads) — darker than paper, same hue family */
+        sand: '#efe6d8',
         snow: '#f4efe6',
       },
     },

@@ -1,11 +1,13 @@
 import React, { useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { PageMeta } from './components/PageMeta';
 import {
+  CASE_STUDY_REDIRECTS,
   DEFAULT_PAGE_TITLE,
   SITE_DESCRIPTION,
   SITE_URL,
   absoluteUrl,
+  caseStudies,
   getCaseStudyByPath,
 } from './data/caseStudies';
 import { Home } from './pages/Home';
@@ -19,6 +21,19 @@ import { NotFound } from './pages/NotFound';
 import { Analytics } from './components/Analytics';
 import { Header } from './components/Header';
 import { PageTransition } from './components/PageTransition';
+
+const CASE_STUDY_PAGES: Record<string, React.ReactElement> = {
+  'getting-25-percent-more-advertisers-through-a-step-many-skip': (
+    <MeasurementSetup />
+  ),
+  'simplifying-a-migration-for-millions-of-google-ads-accounts': (
+    <ConversionGoalUpdates />
+  ),
+  'naming-a-brand-lift-metric-that-89-percent-of-users-understood': (
+    <FlexibleLiftConfidence />
+  ),
+  'clearing-the-last-step-before-tax-experts-get-hired': <ExpertScheduling />,
+};
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -90,7 +105,8 @@ function RoutePreviewMeta() {
 
 export default function App() {
   const { pathname } = useLocation();
-  const hideSiteHeader = pathname === '/v2' || pathname === '/v2/hike';
+  // Old Header only on the legacy home; trail chrome owns every other surface (incl. 404).
+  const hideSiteHeader = pathname !== '/';
 
   return (
     <>
@@ -103,10 +119,20 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/v2" element={<HomeTrail />} />
           <Route path="/v2/hike" element={<Hike />} />
-          <Route path="/expert-scheduling" element={<ExpertScheduling />} />
-          <Route path="/conversion-goal-updates" element={<ConversionGoalUpdates />} />
-          <Route path="/flexible-lift-confidence" element={<FlexibleLiftConfidence />} />
-          <Route path="/measurement-setup" element={<MeasurementSetup />} />
+          {caseStudies.map((study) => (
+            <Route
+              key={study.slug}
+              path={`/${study.slug}`}
+              element={CASE_STUDY_PAGES[study.slug]}
+            />
+          ))}
+          {Object.entries(CASE_STUDY_REDIRECTS).map(([from, to]) => (
+            <Route
+              key={from}
+              path={`/${from}`}
+              element={<Navigate to={`/${to}`} replace />}
+            />
+          ))}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </PageTransition>

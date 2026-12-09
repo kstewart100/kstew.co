@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 
+import { SectionIcon } from './sectionIcons';
+import { TripIcon } from './TripIcon';
+import type { TripIconName } from './trips';
 import { useScrollTick } from './useScrollTick';
 
 export const TRAIL_SECTIONS = [
@@ -8,6 +11,15 @@ export const TRAIL_SECTIONS = [
   { id: 'side-projects', label: 'Side projects' },
   { id: 'community', label: 'Community' },
 ] as const;
+
+/** Trip-marker icons explained in the scrollspy key. */
+const TRAIL_KEY: ReadonlyArray<{ icon: TripIconName; label: string }> = [
+  { icon: 'trail-sign', label: 'Trailhead' },
+  { icon: 'hut', label: 'Hut' },
+  { icon: 'boat', label: 'Boat' },
+  { icon: 'mountain', label: 'Mountain pass' },
+  { icon: 'waterfall', label: 'Waterfall' },
+];
 
 export type TrailSectionId = (typeof TRAIL_SECTIONS)[number]['id'];
 
@@ -35,8 +47,8 @@ type Props = {
 };
 
 /**
- * Minimal fixed left-rail scrollspy for the trail homepage.
- * Highlights Work / About / Side projects / Community as each section crosses the spy line.
+ * Fixed left-rail for the trail homepage — section scrollspy plus a key for
+ * trip-marker icons (huts, boats, mountain passes, waterfalls).
  */
 export function TrailScrollSpy({ rootRef }: Props) {
   const [active, setActive] = useState<TrailSectionId | null>(null);
@@ -80,41 +92,57 @@ export function TrailScrollSpy({ rootRef }: Props) {
   });
 
   return (
-    <nav
-      aria-label="On this page"
+    <div
+      data-trail-scrollspy
       aria-hidden={!visible}
       className={[
-        'fixed left-3 top-1/2 z-40 hidden w-max -translate-y-1/2 flex-col gap-3 px-5 py-6 transition-opacity duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] lg:flex',
-        // Soft wash behind the labels — no hard card edge.
-        'before:pointer-events-none before:absolute before:inset-[-18px] before:-z-10 before:rounded-full before:bg-paper/70 before:blur-2xl before:content-[""]',
+        'fixed left-3 top-[calc(var(--site-header-height)+0.75rem)] z-40 hidden w-max flex-col gap-4 rounded-2xl bg-paper px-5 py-5 shadow-[0px_8px_16px_rgba(19,27,61,0.12)] transition-opacity duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] lg:flex',
         visible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
       ].join(' ')}
     >
-      {TRAIL_SECTIONS.map((section) => {
-        const isActive = active === section.id;
-        return (
-          <a
-            key={section.id}
-            href={`#${section.id}`}
-            tabIndex={visible ? undefined : -1}
-            className={[
-              'text-[15px] leading-none tracking-[-0.01em] transition-[color,font-weight] duration-200',
-              isActive ? 'font-bold text-cobalt' : 'font-medium text-ink/40 hover:text-ink/75',
-            ].join(' ')}
-            aria-current={isActive ? 'true' : undefined}
-            onClick={(event) => {
-              const el = document.getElementById(section.id);
-              if (!el) return;
-              event.preventDefault();
-              const top = window.scrollY + el.getBoundingClientRect().top - SCROLL_MARGIN;
-              window.scrollTo({ top, behavior: 'smooth' });
-              history.replaceState(null, '', `#${section.id}`);
-            }}
+      <nav aria-label="On this page" className="flex flex-col gap-2.5">
+        {TRAIL_SECTIONS.map((section) => {
+          const isActive = active === section.id;
+          return (
+            <a
+              key={section.id}
+              href={`#${section.id}`}
+              tabIndex={visible ? undefined : -1}
+              className={[
+                'flex items-center gap-2.5 text-[13px] leading-none tracking-[-0.01em] transition-[color,font-weight] duration-200',
+                isActive ? 'font-bold text-cobalt' : 'font-medium text-ink/40 hover:text-ink/75',
+              ].join(' ')}
+              aria-current={isActive ? 'true' : undefined}
+              onClick={(event) => {
+                const el = document.getElementById(section.id);
+                if (!el) return;
+                event.preventDefault();
+                const top = window.scrollY + el.getBoundingClientRect().top - SCROLL_MARGIN;
+                window.scrollTo({ top, behavior: 'smooth' });
+                history.replaceState(null, '', `#${section.id}`);
+              }}
+            >
+              <SectionIcon section={section.id} size={18} stroke={1.75} />
+              {section.label}
+            </a>
+          );
+        })}
+      </nav>
+
+      <ul
+        aria-label="Map key"
+        className="flex flex-col gap-2.5 border-t border-ink/10 pt-4 text-cobalt"
+      >
+        {TRAIL_KEY.map((item) => (
+          <li
+            key={item.icon}
+            className="flex items-center gap-2.5 text-[13px] font-medium leading-none tracking-[-0.01em]"
           >
-            {section.label}
-          </a>
-        );
-      })}
-    </nav>
+            <TripIcon name={item.icon} />
+            {item.label}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

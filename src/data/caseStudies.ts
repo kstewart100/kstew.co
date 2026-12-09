@@ -7,7 +7,6 @@ export interface CaseStudy {
   slug: string;
   label: string;
   title: string;
-  outcome: string;
   pageTitle: string;
   previewImage: string;
   description: string;
@@ -15,48 +14,60 @@ export interface CaseStudy {
 
 export const caseStudies: CaseStudy[] = [
   {
-    slug: 'measurement-setup',
+    slug: 'getting-25-percent-more-advertisers-through-a-step-many-skip',
     label: 'Google',
-    title: 'Making an easy\u2011to\u2011skip step worth finishing',
-    outcome: '25% more people measure their ads correctly',
+    title: 'Getting 25% more advertisers through a step many skip',
     pageTitle:
-      'Making an easy\u2011to\u2011skip step worth finishing — Kyle Stewart',
+      'Getting 25% more advertisers through a step many skip — Kyle Stewart',
     previewImage: '/images/case-studies/measurement-setup/image.png',
     description:
-      'Conversion measurement setup was buried and easy to skip. Clearer headlines, simpler guidance, and action-oriented copy helped more advertisers finish it.',
+      'Conversion measurement is the backbone of Google Ads automated bidding—yet more than a quarter of advertisers historically launched without it. Elevating setup into onboarding with plain-language guidance drove a ~25% lift in completion.',
   },
   {
-    slug: 'conversion-goal-updates',
+    slug: 'simplifying-a-migration-for-millions-of-google-ads-accounts',
     label: 'Google',
-    title: 'Turning a migration chore into a clear yes',
-    outcome: 'From flipping each setting to a review and approve',
-    pageTitle: 'Turning a migration chore into a clear yes — Kyle Stewart',
-    previewImage: '/images/case-studies/conversion-goal-updates/laptop.png',
-    description:
-      'Switching conversion goals created duplicate actions and wasted spend. Content design turned the migration into a clear yes.',
-  },
-  {
-    slug: 'flexible-lift-confidence',
-    label: 'Google',
-    title: 'A metric name that works for statisticians and everyone else',
-    outcome: '90% got the name, no help needed',
+    title:
+      'Simplifying a migration for millions of Google Ads accounts',
     pageTitle:
-      'A metric name that works for statisticians and everyone else — Kyle Stewart',
+      'Simplifying a migration for millions of Google Ads accounts — Kyle Stewart',
+    previewImage: '/images/case-studies/conversion-goal-updates/hero.png',
+    description:
+      'When Universal Analytics retired, advertisers across millions of Google Ads accounts had to switch conversion goals without disrupting live campaigns. Content design turned row-by-row updates into a clear recommendation to review and approve.',
+  },
+  {
+    slug: 'naming-a-brand-lift-metric-that-89-percent-of-users-understood',
+    label: 'Google',
+    title: 'Naming a brand lift metric that 89% of users understood',
+    pageTitle:
+      'Naming a brand lift metric that 89% of users understood — Kyle Stewart',
     previewImage: '/images/case-studies/flexible-lift-confidence/image.png',
     description:
-      'Naming “Certainty of lift” so both stats experts and novices could understand brand lift results from the name alone.',
+      'Brand lift campaigns often returned vague insights. Naming “Certainty of lift” so both novices and experts could understand the metric from the product itself—confirmed by 89% in a pre-launch survey.',
   },
   {
-    slug: 'expert-scheduling',
+    slug: 'clearing-the-last-step-before-tax-experts-get-hired',
     label: 'Intuit',
-    title: 'Less reading, easier scheduling',
-    outcome: 'Plain guidance so tax pros can set their own schedules',
-    pageTitle: 'Less reading, easier scheduling — Kyle Stewart',
+    title: 'Clearing the last step before tax experts get hired',
+    pageTitle:
+      'Clearing the last step before tax experts get hired — Kyle Stewart',
     previewImage: '/images/case-studies/expert-scheduling/hero-group-3766.png',
     description:
-      'A content redesign of Intuit’s TurboTax Live expert scheduling tool that cut reading and made setup easier ahead of tax season.',
+      'Submitting a schedule is the last step before a TurboTax Live expert is hired. A content redesign cut the wall of rules and put guidance where experts needed it.',
   },
 ];
+
+/** Old feature slugs → title-based paths (bookmarks / external links). */
+export const CASE_STUDY_REDIRECTS: Record<string, string> = {
+  'measurement-setup':
+    'getting-25-percent-more-advertisers-through-a-step-many-skip',
+  'conversion-goal-updates':
+    'simplifying-a-migration-for-millions-of-google-ads-accounts',
+  'flexible-lift-confidence':
+    'naming-a-brand-lift-metric-that-89-percent-of-users-understood',
+  'expert-scheduling': 'clearing-the-last-step-before-tax-experts-get-hired',
+  'v2/getting-25-percent-more-advertisers-through-a-step-many-skip':
+    'getting-25-percent-more-advertisers-through-a-step-many-skip',
+};
 
 const caseStudyBySlug = Object.fromEntries(
   caseStudies.map((study) => [study.slug, study]),

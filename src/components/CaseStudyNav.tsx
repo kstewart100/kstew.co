@@ -21,7 +21,7 @@ export function CaseStudyNav() {
     <CaseStudyLayout variant="document">
       <section
         aria-labelledby="case-study-nav-heading"
-        className="mt-12 pt-12 md:mt-20 md:pt-20 border-t border-color-border-default"
+        className="mt-12 pt-12 md:mt-20 md:pt-20"
       >
         <h2 id="case-study-nav-heading" className={`${documentCaseStudyH2ClassName} mb-8`}>
           Keep exploring
@@ -31,7 +31,6 @@ export function CaseStudyNav() {
           <WorkCard
             label={next.label}
             title={next.title}
-            outcome={next.outcome}
             href={`/${next.slug}`}
           />
           <WorkCard label="Home" title="All case studies" href="/" linkLabel={null} />

@@ -5,14 +5,24 @@ type ContactButtonProps = {
   email?: string;
   label?: string;
   className?: string;
+  /** Replaces the default M3 filled trigger when set (e.g. trail pill styles). */
+  triggerClassName?: string;
+  /** `trail` restyles the reveal panel for the /v2 cobalt–paper language. */
+  variant?: 'default' | 'trail';
 };
 
 type PanelPhase = 'hidden' | 'revealed' | 'copied';
 
 type PanelCoords = {
-  top: number;
   right: number;
+  /** Open above the trigger when there isn’t room below (footer). */
+  placement: 'below' | 'above';
+  /** Distance from the matching viewport edge (top or bottom). */
+  inset: number;
 };
+
+const PANEL_GAP = 10;
+const PANEL_ESTIMATED_HEIGHT = 140;
 
 function maskEmail(email: string) {
   return email.replace(/[^@.]/g, '•');
@@ -107,6 +117,8 @@ export function ContactButton({
   email = 'hello@kstew.co',
   label = 'Contact me',
   className = '',
+  triggerClassName,
+  variant = 'default',
 }: ContactButtonProps) {
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<PanelPhase>('hidden');
@@ -133,8 +145,18 @@ export function ContactButton({
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
+    const panelHeight = panelRef.current?.offsetHeight || PANEL_ESTIMATED_HEIGHT;
+    const spaceBelow = window.innerHeight - rect.bottom - PANEL_GAP;
+    const spaceAbove = rect.top - PANEL_GAP;
+    const placement: PanelCoords['placement'] =
+      spaceBelow < panelHeight && spaceAbove > spaceBelow ? 'above' : 'below';
+
     setCoords({
-      top: rect.bottom + 10,
+      placement,
+      inset:
+        placement === 'below'
+          ? rect.bottom + PANEL_GAP
+          : window.innerHeight - rect.top + PANEL_GAP,
       right: Math.max(8, window.innerWidth - rect.right),
     });
   };
@@ -211,6 +233,9 @@ export function ContactButton({
   const actionLabel =
     phase === 'copied' ? 'Copied' : revealed ? 'Copy email' : 'Reveal email';
 
+  const triggerClasses = triggerClassName?.trim() || 'm3-filled-button';
+  const useDefaultLabelWrap = !triggerClassName;
+
   const panel =
     open && coords
       ? createPortal(
@@ -220,8 +245,15 @@ export function ContactButton({
             role="dialog"
             aria-modal="false"
             aria-labelledby={titleId}
-            className="contact-reveal__panel"
-            style={{ top: coords.top, right: coords.right }}
+            className={`contact-reveal__panel${
+              variant === 'trail' ? ' contact-reveal__panel--trail' : ''
+            }`}
+            data-placement={coords.placement}
+            style={
+              coords.placement === 'below'
+                ? { top: coords.inset, right: coords.right }
+                : { bottom: coords.inset, right: coords.right }
+            }
           >
             <div className="contact-reveal__header">
               <div className="contact-reveal__intro">
@@ -295,14 +327,18 @@ export function ContactButton({
       <button
         ref={triggerRef}
         type="button"
-        className="m3-filled-button"
+        className={triggerClasses}
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={toggle}
       >
-        <span className="m3-filled-button__label">{label}</span>
+        {useDefaultLabelWrap ? (
+          <span className="m3-filled-button__label">{label}</span>
+        ) : (
+          label
+        )}
       </button>
       {panel}
     </div>

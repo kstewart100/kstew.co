@@ -299,8 +299,8 @@ body {
 
 @media (min-width: 768px) {
   .home-trail__rail {
-    padding-left: var(--trail-inline);
-    padding-right: var(--trail-inline);
+    padding-left: var(--trail-inline, 1.5rem);
+    padding-right: var(--trail-inline, 1.5rem);
   }
 
   /* Sit halfway between the sticky nav and the first overlapping card. */
@@ -596,6 +596,91 @@ body {
   .contact-reveal__panel {
     animation: none;
   }
+}
+
+/* Trail (/v2) contact panel — paper surface, ink type, cobalt + lime actions */
+.contact-reveal__panel--trail {
+  border: 1px solid rgba(19, 27, 61, 0.08);
+  border-radius: 1rem;
+  background-color: #f4efe6;
+  box-shadow: 0 8px 16px rgba(19, 27, 61, 0.12);
+  color: #131b3d;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.contact-reveal__panel--trail .contact-reveal__title {
+  color: #131b3d;
+  letter-spacing: -0.01em;
+}
+
+.contact-reveal__panel--trail .contact-reveal__caption {
+  color: rgba(19, 27, 61, 0.5);
+}
+
+.contact-reveal__panel--trail .contact-reveal__icon-btn {
+  border-radius: 9999px;
+  color: rgba(19, 27, 61, 0.4);
+}
+
+.contact-reveal__panel--trail .contact-reveal__icon-btn:hover {
+  background-color: rgba(19, 27, 61, 0.06);
+  color: #131b3d;
+}
+
+.contact-reveal__panel--trail .contact-reveal__icon-btn:focus-visible {
+  outline: 3px solid #e8e2d9;
+  outline-offset: 2px;
+}
+
+.contact-reveal__panel--trail .contact-reveal__row {
+  gap: 0.375rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.875rem;
+  border-radius: 9999px;
+  background-color: #e8e2d9;
+}
+
+.contact-reveal__panel--trail .contact-reveal__email {
+  color: #131b3d;
+}
+
+.contact-reveal__panel--trail .contact-reveal__email--masked {
+  color: rgba(19, 27, 61, 0.4);
+}
+
+.contact-reveal__panel--trail .contact-reveal__action {
+  height: 2.125rem;
+  padding: 0 0.875rem;
+  border-radius: 9999px;
+  background-color: #2f48d8;
+  color: #f4efe6;
+  letter-spacing: 0.01em;
+  transition:
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.contact-reveal__panel--trail .contact-reveal__action:hover {
+  background-color: #0b3b8c;
+}
+
+.contact-reveal__panel--trail .contact-reveal__action:focus-visible {
+  outline: 3px solid #e8e2d9;
+  outline-offset: 2px;
+}
+
+.contact-reveal__panel--trail .contact-reveal__action:active {
+  transform: scale(0.97);
+}
+
+.contact-reveal__panel--trail .contact-reveal__action--done {
+  background-color: #d7f25a;
+  color: #131b3d;
+}
+
+.contact-reveal__panel--trail .contact-reveal__action--done:hover {
+  background-color: #d7f25a;
+  opacity: 0.9;
 }
 
 /* Depth language: soft navy only. Blur = 2× Y distance. */

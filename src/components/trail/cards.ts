@@ -5,8 +5,6 @@ export type TrailCardData = {
   title?: string;
   /** About-card body (kind === 'about'). */
   body?: string;
-  stat?: string;
-  outcome?: string;
   linkLabel?: string;
   href?: string;
   /** Figma Route-frame position (artboard 1939.2 × 4052). */
@@ -47,11 +45,10 @@ export const TRAIL_CARDS: TrailCardData[] = [
     id: 'measurement-setup',
     kind: 'work',
     logo: 'google',
-    title: 'Make an easy-to-skip step worth finishing',
-    stat: '25%',
-    outcome: 'more people measure their ads correctly',
-    href: '/measurement-setup',
-    left: 179,
+    title: 'Getting 25% more advertisers through a step many skip',
+    href: '/getting-25-percent-more-advertisers-through-a-step-many-skip',
+    // Nudged right so the card clears the fixed left scrollspy.
+    left: 280,
     // 1/3 of the card hangs above the trail/hero seam (TRAIL_CROP_Y_MIN − height/3).
     top: -407.5,
     width: 675,
@@ -63,9 +60,9 @@ export const TRAIL_CARDS: TrailCardData[] = [
     id: 'conversion-goal-updates',
     kind: 'work',
     logo: 'google',
-    title: 'Turn a migration chore into a clear yes',
-    outcome: 'From flipping each setting to a review and approve',
-    href: '/conversion-goal-updates',
+    title:
+      'Simplifying a migration for millions of Google Ads accounts',
+    href: '/simplifying-a-migration-for-millions-of-google-ads-accounts',
     left: 743,
     // Equally spaced between first (−407.5) and last (3600): step 4007.5/6.
     top: 260.42,
@@ -77,10 +74,8 @@ export const TRAIL_CARDS: TrailCardData[] = [
     id: 'flexible-lift-confidence',
     kind: 'work',
     logo: 'google',
-    title: 'Name a metric statisticians and everyone else can follow',
-    stat: '90%',
-    outcome: 'of people got the name with no help',
-    href: '/flexible-lift-confidence',
+    title: 'Naming a brand lift metric that 89% of users understood',
+    href: '/naming-a-brand-lift-metric-that-89-percent-of-users-understood',
     left: 1130,
     top: 928.33,
     width: 675,
@@ -91,9 +86,8 @@ export const TRAIL_CARDS: TrailCardData[] = [
     id: 'expert-scheduling',
     kind: 'work',
     logo: 'intuit',
-    title: 'Guide experts to create their schedule',
-    outcome: 'Plain guidance so tax pros can set their own schedules',
-    href: '/expert-scheduling',
+    title: 'Clearing the last step before tax experts get hired',
+    href: '/clearing-the-last-step-before-tax-experts-get-hired',
     // Nudged right so the card clears the fixed left scrollspy.
     left: 280,
     top: 1596.25,
@@ -115,9 +109,11 @@ export const TRAIL_CARDS: TrailCardData[] = [
     id: 'side',
     kind: 'work',
     logo: 'side',
-    title: "Explore what's next with new tools and experiments",
+    title: "Exploring what's next with new tools and experiments",
     linkLabel: 'See all projects',
-    left: 155,
+    href: 'https://prspct.netlify.app/',
+    // Nudged right so the card clears the fixed left scrollspy.
+    left: 280,
     top: 2932.08,
     width: 675,
     height: 375,
@@ -127,7 +123,7 @@ export const TRAIL_CARDS: TrailCardData[] = [
     id: 'community',
     kind: 'work',
     logo: 'community',
-    title: 'Bring content designers together to share the work',
+    title: 'Bringing content designers together to share the work',
     linkLabel: 'Join the next meetup',
     href: 'https://luma.com/calendar/cal-DiPODx1VSYDf3xR',
     // Right column after Side projects; sits above the Sandfly finish marker.
