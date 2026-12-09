@@ -10,7 +10,6 @@ import {
   caseStudies,
   getCaseStudyByPath,
 } from './data/caseStudies';
-import { Home } from './pages/Home';
 import { HomeTrail } from './pages/HomeTrail';
 import { Hike } from './pages/Hike';
 import { ExpertScheduling } from './pages/ExpertScheduling';
@@ -19,7 +18,6 @@ import { FlexibleLiftConfidence } from './pages/FlexibleLiftConfidence';
 import { MeasurementSetup } from './pages/MeasurementSetup';
 import { NotFound } from './pages/NotFound';
 import { Analytics } from './components/Analytics';
-import { Header } from './components/Header';
 import { PageTransition } from './components/PageTransition';
 
 const CASE_STUDY_PAGES: Record<string, React.ReactElement> = {
@@ -69,18 +67,6 @@ function RoutePreviewMeta() {
     );
   }
 
-  if (pathname === '/v2') {
-    return (
-      <PageMeta
-        title={`${DEFAULT_PAGE_TITLE} (preview)`}
-        description={SITE_DESCRIPTION}
-        url={`${SITE_URL}/v2`}
-        image={absoluteUrl('/og-image.png?v=3')}
-        robots="noindex, nofollow"
-      />
-    );
-  }
-
   if (pathname === '/v2/hike') {
     return (
       <PageMeta
@@ -104,20 +90,15 @@ function RoutePreviewMeta() {
 }
 
 export default function App() {
-  const { pathname } = useLocation();
-  // Old Header only on the legacy home; trail chrome owns every other surface (incl. 404).
-  const hideSiteHeader = pathname !== '/';
-
   return (
     <>
       <ScrollToTop />
       <RoutePreviewMeta />
       <Analytics />
-      {!hideSiteHeader && <Header />}
       <PageTransition>
         <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/v2" element={<HomeTrail />} />
+          <Route path="/" element={<HomeTrail />} />
+          <Route path="/v2" element={<Navigate to="/" replace />} />
           <Route path="/v2/hike" element={<Hike />} />
           {caseStudies.map((study) => (
             <Route

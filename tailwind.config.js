@@ -43,7 +43,7 @@ export default {
         'color-status-final-bg': 'var(--color-status-final-bg)',
         'color-status-final-border': 'var(--color-status-final-border)',
         'color-status-final-text': 'var(--color-status-final-text)',
-        /* Trail homepage (/v2) palette — warm neutrals (paper + mist), cool accents */
+        /* Trail homepage palette — warm neutrals (paper + mist), cool accents */
         paper: '#f4efe6',
         /* Warm near-white, lighter than paper — elevated document surfaces */
         sheet: '#fefcf8',

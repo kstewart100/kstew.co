@@ -9,7 +9,7 @@ export const ARTBOARD_Y_MAX = 5820;
 export const ARTBOARD_VIEW_H = ARTBOARD_Y_MAX - ARTBOARD_Y_MIN;
 
 /**
- * /v2 HomeTrail visible map — Figma Frame 85 top (6207:1487 Group 81 offset),
+ * HomeTrail visible map — Figma Frame 85 top (6207:1487 Group 81 offset),
  * bottom trimmed to Sandfly Point so the footer rests on the finish.
  */
 export const TRAIL_CROP_Y_MIN = -282.5;
@@ -18,7 +18,7 @@ export const TRAIL_CROP_Y_MAX = 4039.95;
 export const TRAIL_CROP_H = TRAIL_CROP_Y_MAX - TRAIL_CROP_Y_MIN;
 
 /**
- * Where the /v2 hero lead-in meets the GPS boat track over Lake Te Anau
+ * Where the hero lead-in meets the GPS boat track over Lake Te Anau
  * (near the top of the HomeTrail crop).
  */
 export const LAKE_JOIN = { x: 290.88, y: -280.45 };

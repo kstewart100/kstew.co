@@ -6,7 +6,8 @@ import { caseStudies } from '../data/caseStudies';
 
 const HERO_IMAGE = 'url("/images/hero-queenstown.jpg")';
 
-export function Home() {
+/** Unused classic homepage — kept for reference; trail home is served at `/`. */
+export function HomeClassic() {
   return (
     <div className="home-page w-full min-h-screen bg-color-bg-surface text-color-text-primary font-body selection:bg-color-interactive selection:text-color-text-on-dark">
       <div

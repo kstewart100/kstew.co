@@ -29,7 +29,7 @@ const HERO_DUOTONE_MIX = 93 / 100;
 const HERO_SHADOW = [47 / 255, 72 / 255, 216 / 255] as const; // #2F48D8
 const HERO_HIGHLIGHT = [204 / 255, 218 / 255, 251 / 255] as const; // #CCDAFB
 
-/** Preview of the trail homepage iteration — served at /v2 until launch. */
+/** Trail homepage — served at `/`. */
 export function HomeTrail() {
   const mainRef = useRef<HTMLElement>(null);
   const heroRef = useRef<HTMLElement>(null);

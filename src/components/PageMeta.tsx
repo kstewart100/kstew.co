@@ -5,7 +5,7 @@ interface PageMetaProps {
   description: string;
   url: string;
   image: string;
-  /** Optional robots directive, e.g. "noindex, nofollow" for preview routes. */
+  /** Optional robots directive, e.g. "noindex, nofollow" for sandbox routes. */
   robots?: string;
 }
 

@@ -39,7 +39,7 @@ export function CaseStudyNavV2({ slug }: CaseStudyNavV2Props) {
           <ExploreCard
             logo="home"
             title="All case studies"
-            href="/v2"
+            href="/"
             linkLabel="View the trail"
           />
         </div>

@@ -7,7 +7,7 @@ type ContactButtonProps = {
   className?: string;
   /** Replaces the default M3 filled trigger when set (e.g. trail pill styles). */
   triggerClassName?: string;
-  /** `trail` restyles the reveal panel for the /v2 cobalt–paper language. */
+  /** `trail` restyles the reveal panel for the cobalt–paper language. */
   variant?: 'default' | 'trail';
 };
 

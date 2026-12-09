@@ -98,13 +98,13 @@ type TrailNavProps = {
 };
 
 /**
- * Sticky cobalt nav shared by the trail homepage and V2 case studies.
+ * Sticky cobalt nav shared by the trail homepage and case studies.
  * When `veilTargetRef` is set, `--nav-veil` ramps from 0 → 1 as that block
  * scrolls under the nav (same behavior as HomeTrail).
  */
 export function TrailNav({
   veilTargetRef,
-  homeTo = '/v2',
+  homeTo = '/',
   className = '',
 }: TrailNavProps) {
   const navRef = useRef<HTMLElement>(null);
@@ -159,7 +159,7 @@ type TrailFooterProps = {
   children?: React.ReactNode;
 };
 
-/** Cobalt “Let’s talk.” footer shared by the trail homepage and V2 case studies. */
+/** Cobalt “Let’s talk.” footer shared by the trail homepage and case studies. */
 export const TrailFooter = React.forwardRef<HTMLElement, TrailFooterProps>(
   function TrailFooter({ className = '', children }, ref) {
     return (

@@ -598,7 +598,7 @@ body {
   }
 }
 
-/* Trail (/v2) contact panel — paper surface, ink type, cobalt + lime actions */
+/* Trail contact panel — paper surface, ink type, cobalt + lime actions */
 .contact-reveal__panel--trail {
   border: 1px solid rgba(19, 27, 61, 0.08);
   border-radius: 1rem;

@@ -10,10 +10,10 @@ export function Hike() {
       <header className="sticky top-0 z-50 flex h-14 items-center border-b border-cobalt/10 bg-paper/90 backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-[1920px] items-center justify-between gap-4 px-5 md:px-8">
           <Link
-            to="/v2"
+            to="/"
             className="font-mono text-sm text-cobalt/70 transition-opacity hover:opacity-100"
           >
-            ← /v2
+            ← Home
           </Link>
           <p className="min-w-0 truncate text-center font-mono text-sm font-medium tracking-[-0.01em] text-ink">
             Milford Track · GPS sandbox

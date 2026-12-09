@@ -6,7 +6,7 @@ import { ARTBOARD_W } from '../components/trail/pathData';
 import { TrailFooter, TrailNav } from '../components/trail/TrailChrome';
 import { v2BodyClassName, v2ColumnClassName } from '../components/caseStudyV2/styles';
 
-/** Match trail homepage rail inset so nav/footer align with /v2. */
+/** Match trail homepage rail inset so nav/footer align with `/`. */
 const TRAIL_INLINE_PAD = `calc(min(100vw, 1920px) * ${TRAIL_CARDS[0].left} / ${ARTBOARD_W})`;
 
 const titleClassName =
@@ -21,7 +21,7 @@ export function NotFound() {
       className="home-trail min-h-screen min-w-0 bg-paper font-heading text-ink antialiased"
       style={{ '--trail-inline': TRAIL_INLINE_PAD } as CSSProperties}
     >
-      <TrailNav homeTo="/v2" />
+      <TrailNav />
 
       <main id="main-content">
         <div className={`${v2ColumnClassName} py-16 md:py-24 lg:py-32`}>
@@ -35,7 +35,7 @@ export function NotFound() {
             The link may be outdated, or the page may have moved. Head back home
             to explore recent work.
           </p>
-          <Link to="/v2" className={homeCtaClassName}>
+          <Link to="/" className={homeCtaClassName}>
             Back to home
           </Link>
         </div>
