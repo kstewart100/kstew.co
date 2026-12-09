@@ -10,6 +10,7 @@ import {
 } from './data/caseStudies';
 import { Home } from './pages/Home';
 import { HomeTrail } from './pages/HomeTrail';
+import { Hike } from './pages/Hike';
 import { ExpertScheduling } from './pages/ExpertScheduling';
 import { ConversionGoalUpdates } from './pages/ConversionGoalUpdates';
 import { FlexibleLiftConfidence } from './pages/FlexibleLiftConfidence';
@@ -65,6 +66,18 @@ function RoutePreviewMeta() {
     );
   }
 
+  if (pathname === '/v2/hike') {
+    return (
+      <PageMeta
+        title={`Milford Track · GPS sandbox`}
+        description="Topo + Strava GPS path sandbox for the Milford Track homepage."
+        url={`${SITE_URL}/v2/hike`}
+        image={absoluteUrl('/og-image.png?v=3')}
+        robots="noindex, nofollow"
+      />
+    );
+  }
+
   return (
     <PageMeta
       title={`Page not found — Kyle Stewart`}
@@ -77,7 +90,7 @@ function RoutePreviewMeta() {
 
 export default function App() {
   const { pathname } = useLocation();
-  const hideSiteHeader = pathname === '/v2';
+  const hideSiteHeader = pathname === '/v2' || pathname === '/v2/hike';
 
   return (
     <>
@@ -89,6 +102,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/v2" element={<HomeTrail />} />
+          <Route path="/v2/hike" element={<Hike />} />
           <Route path="/expert-scheduling" element={<ExpertScheduling />} />
           <Route path="/conversion-goal-updates" element={<ConversionGoalUpdates />} />
           <Route path="/flexible-lift-confidence" element={<FlexibleLiftConfidence />} />

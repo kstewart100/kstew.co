@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Milford contour pipeline caches (regenerate via npm run build:milford-contours)
+scripts/milford-contours-raw/tiles/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

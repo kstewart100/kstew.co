@@ -291,6 +291,48 @@ body {
   box-shadow: none;
 }
 
+/* Align nav / hero copy with the first trail card (artboard left inset). */
+.home-trail__rail {
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .home-trail__rail {
+    padding-left: var(--trail-inline);
+    padding-right: var(--trail-inline);
+  }
+
+  /* Sit halfway between the sticky nav and the first overlapping card. */
+  .home-trail__hero-copy {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: var(--hero-copy-top);
+    transform: translateY(-50%);
+  }
+}
+
+/*
+ * Documentary hero type — stacked block, black weight, tight leading.
+ * (Ramp/Uber-trailer feel without leaving Hanken Grotesk.)
+ */
+.home-trail__hero-headline {
+  font-weight: 900;
+  font-size: clamp(4.75rem, 11.5vw, 9.25rem);
+  line-height: 0.82;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+
+@media (min-width: 768px) {
+  .home-trail__hero-headline {
+    font-size: clamp(6.5rem, 10.5vw, 11rem);
+    line-height: 0.8;
+    letter-spacing: -0.06em;
+  }
+}
+
 /* Material 3 filled button (small / default)
    States: enabled · hovered · focused · pressed · disabled
    State layer = content/on color @ hover 8% · focus/press 10%
