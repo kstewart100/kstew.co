@@ -26,9 +26,12 @@ const BORDER_SEGMENTS = borderHalfSegments();
 
 /** Soft elev: blur = 2× Y; opacity softens as the surface rises. */
 const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
-/** Hover steps one elev level — soft glow without a hard lift. */
+/**
+ * Hover steps one elev level. Translate snaps (no transform transition) so text
+ * never re-rasters through fractional pixels; shadow eases for the soft lift.
+ */
 const ELEV_SHADOW_HOVER =
-  'hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-0.5';
+  'hover:-translate-y-0.5 hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]';
 
 const WAKE_EASE = [0.23, 1, 0.32, 1] as const;
 

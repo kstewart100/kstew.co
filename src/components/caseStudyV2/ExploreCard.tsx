@@ -35,8 +35,9 @@ const { left: BORDER_LEFT, right: BORDER_RIGHT } = cardBorderHalves();
 const BORDER_SEGMENTS = borderHalfSegments();
 
 const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
+/** Snap lift + eased shadow (matches TrailCard; no transform transition). */
 const ELEV_SHADOW_HOVER =
-  'hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-0.5';
+  'hover:-translate-y-0.5 hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]';
 
 const BASE =
   'flex h-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[6cqi]';
