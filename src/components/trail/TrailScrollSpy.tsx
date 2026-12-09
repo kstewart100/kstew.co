@@ -17,7 +17,7 @@ const TRAIL_KEY: ReadonlyArray<{ icon: TripIconName; label: string }> = [
   { icon: 'trail-sign', label: 'Trailhead' },
   { icon: 'hut', label: 'Hut' },
   { icon: 'boat', label: 'Boat' },
-  { icon: 'mountain', label: 'Mountain pass' },
+  { icon: 'mountain', label: 'Pass' },
   { icon: 'waterfall', label: 'Waterfall' },
 ];
 
