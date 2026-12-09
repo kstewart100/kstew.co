@@ -215,7 +215,7 @@ export const TRIP_CARD_CLASS =
   'inline-flex w-max max-w-[15.5rem] rounded-[12px] bg-paper px-3 py-2 text-[14px] leading-[1.6] text-cobalt shadow-[0px_8px_16px_rgba(19,27,61,0.14)]';
 
 export function tripIconSrc(name: TripIconName): string {
-  // Waterfall ships as a PNG mask (alpha silhouette); others are Material SVGs.
+  // Waterfall is a PNG mask (no Material SVG); others are Material SVGs.
   if (name === 'waterfall') return '/images/trail/icons/waterfall.png';
   return `/images/trail/icons/${name}.svg`;
 }

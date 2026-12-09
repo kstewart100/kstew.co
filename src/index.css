@@ -317,17 +317,52 @@ body {
  * Documentary hero type — stacked block, black weight, tight leading.
  * (Ramp/Uber-trailer feel without leaving Hanken Grotesk.)
  */
+.home-trail__hero-copy {
+  --hero-display-size: clamp(4.75rem, 11.5vw, 9.25rem);
+  --hero-sub-size: clamp(1.25rem, 2vw, 1.5rem);
+}
+
+/*
+ * Pull the whole type block so the L stem (leading edge) lands on the same
+ * vertical as the nav logo and the first trail card (rail padding).
+ */
+.home-trail__hero-type {
+  margin-left: calc(-0.059 * var(--hero-display-size) + 5px);
+}
+
 .home-trail__hero-headline {
   font-weight: 900;
-  font-size: clamp(4.75rem, 11.5vw, 9.25rem);
+  font-size: var(--hero-display-size);
   line-height: 0.82;
   letter-spacing: -0.055em;
   text-wrap: balance;
 }
 
+/*
+ * Hanken Black: L stem ~0.059em, t stem ~0.092em (crossbar at ~0.01em).
+ * Pull line 2 left so stems share an edge and the t crossbar hangs out.
+ */
+.home-trail__hero-headline-line2 {
+  margin-left: -0.033em;
+}
+
+/*
+ * Line subcopy up with the headline L stem (Hanken 0.059em − Inconsolata L 0.063em).
+ */
+.home-trail__hero-subcopy {
+  margin-left: calc(
+    0.059 * var(--hero-display-size) - 0.063 * var(--hero-sub-size)
+  );
+  font-size: var(--hero-sub-size);
+  line-height: 1.4;
+}
+
 @media (min-width: 768px) {
+  .home-trail__hero-copy {
+    --hero-display-size: clamp(6.5rem, 10.5vw, 11rem);
+  }
+
   .home-trail__hero-headline {
-    font-size: clamp(6.5rem, 10.5vw, 11rem);
     line-height: 0.8;
     letter-spacing: -0.06em;
   }

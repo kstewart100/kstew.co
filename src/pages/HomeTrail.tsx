@@ -59,7 +59,7 @@ export function HomeTrail() {
   return (
     <main
       ref={mainRef}
-      className="home-trail min-w-0 bg-paper font-heading text-ink antialiased"
+      className="home-trail relative min-w-0 bg-paper font-heading text-ink antialiased"
       style={
         {
           '--trail-inline': TRAIL_INLINE_PAD,
@@ -70,9 +70,10 @@ export function HomeTrail() {
       <TrailScrollSpy rootRef={mainRef} />
       <TrailNav veilTargetRef={heroRef} />
 
+      {/* Photo + vignette stay under the trail lead-in (section z-10). */}
       <header
         ref={heroRef}
-        className="relative -mt-[4.5rem] h-[100svh] w-full overflow-hidden pt-[4.5rem]"
+        className="relative z-0 -mt-[4.5rem] h-[100svh] w-full overflow-hidden pt-[4.5rem]"
       >
         <div className="pointer-events-none absolute inset-0">
           <svg className="absolute h-0 w-0" aria-hidden="true" focusable="false">
@@ -153,23 +154,37 @@ export function HomeTrail() {
           />
         </div>
 
-        <div className="relative z-10 flex h-full min-h-[calc(100svh-4.5rem)] flex-col justify-center pb-16 pt-8 md:absolute md:inset-0 md:min-h-0 md:block md:pb-0 md:pt-0">
+        <EdgeStroke
+          ref={heroEdgeRef}
+          fill={heroFill}
+          origin={heroOrigin}
+          className="bottom-0"
+        />
+      </header>
+
+      {/*
+        Sibling above the trail section so the lead-in path can cross the photo
+        without painting over the type. Below sticky nav (z-50).
+      */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-[100svh]">
+        <div className="relative flex h-full min-h-[calc(100svh-4.5rem)] flex-col justify-center pb-16 pt-[calc(4.5rem+2rem)] md:block md:min-h-0 md:pb-0 md:pt-[4.5rem]">
           {/* Midway between the nav and the first card; left edge matches that card. */}
           <div className={`${TRAIL_RAIL} home-trail__hero-copy`}>
-            <div className="relative max-w-[min(54rem,64vw)]">
+            {/* Optical hang: L stem (not glyph box) shares the logo / first-card edge. */}
+            <div className="home-trail__hero-type relative max-w-[min(54rem,64vw)]">
               <h1 className="home-trail__hero-headline text-snow">
                 <span className="block">Lead with</span>
-                <span className="block">
+                <span className="block home-trail__hero-headline-line2">
                   the story
                   <span
                     ref={startRef}
                     aria-hidden="true"
                     data-departed="false"
-                    className="relative z-[25] ml-[0.06em] inline-block size-[0.12em] box-border border-[0.02em] border-transparent bg-cobalt align-baseline data-[departed=true]:border-cobalt data-[departed=true]:bg-paper"
+                    className="relative ml-[0.06em] inline-block size-[0.12em] box-border border-[0.02em] border-transparent bg-cobalt align-baseline data-[departed=true]:border-cobalt data-[departed=true]:bg-paper"
                   />
                 </span>
               </h1>
-              <p className="mt-5 max-w-[30rem] font-mono text-[clamp(1.25rem,2vw,1.5rem)] font-medium leading-[1.4] text-snow/80 text-pretty md:mt-6">
+              <p className="home-trail__hero-subcopy mt-5 max-w-[30rem] font-mono font-medium text-snow text-pretty md:mt-6">
                 Let&apos;s guide people with a narrative,
                 making the path forward clear.
               </p>
@@ -182,14 +197,7 @@ export function HomeTrail() {
             </div>
           </div>
         </div>
-
-        <EdgeStroke
-          ref={heroEdgeRef}
-          fill={heroFill}
-          origin={heroOrigin}
-          className="bottom-0"
-        />
-      </header>
+      </div>
 
       <section className="relative z-10 overflow-visible bg-cobalt-wash" aria-label="Work">
         <Trail edges={edges} />
