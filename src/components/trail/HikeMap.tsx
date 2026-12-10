@@ -83,12 +83,24 @@ export function HikeMap() {
     const path = pathRef.current;
     if (!path) return;
     // Real path length — pathLength=1 + "1 1" resolves to 1px dashes and paints the
-    // whole spine ahead of the tip.
-    const total = pathLen.current || path.getTotalLength();
-    if (!(total > 0)) return;
+    // whole spine ahead of the tip. Attributes + px styles for WebKit.
     path.removeAttribute('pathLength');
-    path.style.strokeDasharray = `${total} ${total}`;
-    path.style.strokeDashoffset = String(total * (1 - drawProgressRef.current));
+    const total = pathLen.current || path.getTotalLength();
+    if (!(total > 0)) {
+      path.style.opacity = '0';
+      path.setAttribute('stroke-dasharray', '1 1');
+      path.setAttribute('stroke-dashoffset', '1');
+      path.style.strokeDasharray = '1px 1px';
+      path.style.strokeDashoffset = '1px';
+      return;
+    }
+    const offset = total * (1 - drawProgressRef.current);
+    const dash = `${total} ${total}`;
+    path.setAttribute('stroke-dasharray', dash);
+    path.setAttribute('stroke-dashoffset', String(offset));
+    path.style.strokeDasharray = `${total}px ${total}px`;
+    path.style.strokeDashoffset = `${offset}px`;
+    path.style.opacity = '';
   }, []);
 
   useLayoutEffect(() => {
