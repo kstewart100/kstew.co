@@ -280,46 +280,68 @@ function sampleCubic(p0: Pt, p1: Pt, p2: Pt, p3: Pt, steps = 28): Pt[] {
 }
 
 /**
+ * Off-DOM path for getTotalLength / getPointAtLength — never mutate the visible spine
+ * (stamping HIKE_FULL_PATH_D on pathRef paints the whole trail ahead of the tip on iOS).
+ */
+function withProbePath<T>(d: string, fn: (path: SVGPathElement) => T): T {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.cssText =
+    'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none';
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  svg.appendChild(path);
+  document.body.appendChild(svg);
+  try {
+    return fn(path);
+  } finally {
+    svg.remove();
+  }
+}
+
+/**
  * Mobile spine: desktop GPS from the lake join → Sandfly, fitted into the
  * period→footer column. Intro drops from the period and swerves into the first card.
  */
 function buildMobileTrailPath(
-  pathEl: SVGPathElement,
   from: Pt,
   to: Pt,
   width: number,
   firstCardTop: number | null,
   bendY: number | null,
 ): string {
-  pathEl.setAttribute('d', HIKE_FULL_PATH_D);
-  const total = pathEl.getTotalLength();
-  if (!(total > 0)) return '';
-
-  // Match desktop: skip the Te Anau Downs boat approach; start at the lake join.
-  const probe = Math.max(total / 2000, 1);
-  let joinLen = 0;
-  let bestD = Infinity;
-  for (let dist = 0; dist <= total; dist += probe) {
-    const p = pathEl.getPointAtLength(dist);
-    const d = (p.x - LAKE_JOIN.x) ** 2 + (p.y - LAKE_JOIN.y) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      joinLen = dist;
-    }
-  }
-
   const raw: Pt[] = [];
-  const span = Math.max(total - joinLen, 1);
-  const step = Math.max(span / 700, 2);
-  for (let dist = joinLen; dist <= total; dist += step) {
-    const p = pathEl.getPointAtLength(dist);
-    raw.push({ x: p.x, y: p.y });
-  }
-  const end = pathEl.getPointAtLength(total);
-  const lastRaw = raw[raw.length - 1];
-  if (!lastRaw || lastRaw.x !== end.x || lastRaw.y !== end.y) {
-    raw.push({ x: end.x, y: end.y });
-  }
+  const ok = withProbePath(HIKE_FULL_PATH_D, (pathEl) => {
+    const total = pathEl.getTotalLength();
+    if (!(total > 0)) return false;
+
+    // Match desktop: skip the Te Anau Downs boat approach; start at the lake join.
+    const probe = Math.max(total / 2000, 1);
+    let joinLen = 0;
+    let bestD = Infinity;
+    for (let dist = 0; dist <= total; dist += probe) {
+      const p = pathEl.getPointAtLength(dist);
+      const d = (p.x - LAKE_JOIN.x) ** 2 + (p.y - LAKE_JOIN.y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        joinLen = dist;
+      }
+    }
+
+    const span = Math.max(total - joinLen, 1);
+    const step = Math.max(span / 700, 2);
+    for (let dist = joinLen; dist <= total; dist += step) {
+      const p = pathEl.getPointAtLength(dist);
+      raw.push({ x: p.x, y: p.y });
+    }
+    const end = pathEl.getPointAtLength(total);
+    const lastRaw = raw[raw.length - 1];
+    if (!lastRaw || lastRaw.x !== end.x || lastRaw.y !== end.y) {
+      raw.push({ x: end.x, y: end.y });
+    }
+    return true;
+  });
+  if (!ok || !raw.length) return '';
 
   let minX = Infinity;
   let maxX = -Infinity;
@@ -422,8 +444,8 @@ function buildMobileTrailPath(
 }
 
 /** GPS spine from the lake join through Sandfly (sampled from HIKE_FULL_PATH_D). */
-function hikeTailFromLake(pathEl: SVGPathElement): string {
-  pathEl.setAttribute('d', HIKE_FULL_PATH_D);
+function hikeTailFromLake(): string {
+  return withProbePath(HIKE_FULL_PATH_D, (pathEl) => {
   const total = pathEl.getTotalLength();
   const probe = Math.max(total / 2000, 1);
   let bestLen = 0;
@@ -446,6 +468,7 @@ function hikeTailFromLake(pathEl: SVGPathElement): string {
   const end = pathEl.getPointAtLength(total);
   parts.push(`L${end.x.toFixed(2)} ${end.y.toFixed(2)}`);
   return parts.join('');
+  });
 }
 
 /**
@@ -468,7 +491,8 @@ export function Trail({ edges }: { edges: Edges }) {
   const pathY0Ref = useRef(TRAIL_CROP_Y_MIN);
   const viewport = useRef({ top: 0, height: 900, scrollTop: 0 });
   const [len, setLen] = useState(0);
-  const [pathD, setPathD] = useState(HIKE_FULL_PATH_D);
+  /** Empty until measure — never paint HIKE_FULL_PATH_D undashed on the live spine. */
+  const [pathD, setPathD] = useState('');
   /** Match the movable marker to the stationary Get out. period (px). */
   const [markerSize, setMarkerSize] = useState(MARKER_SIZE_FALLBACK);
   /** After leaving the start square: paper center + cobalt stroke (card-hit look). */
@@ -502,12 +526,24 @@ export function Trail({ edges }: { edges: Edges }) {
     const path = pathRef.current;
     if (!path) return;
     // Real path length — pathLength=1 + "1 1" resolves to 1px dashes and paints the
-    // whole spine ahead of the tip.
-    const total = pathLen.current || path.getTotalLength();
-    if (!(total > 0)) return;
+    // whole spine ahead of the tip. Set attributes + px styles for iOS Safari.
     path.removeAttribute('pathLength');
-    path.style.strokeDasharray = `${total} ${total}`;
-    path.style.strokeDashoffset = String(total * (1 - drawProgressRef.current));
+    const total = pathLen.current || path.getTotalLength();
+    if (!(total > 0)) {
+      path.style.opacity = '0';
+      path.setAttribute('stroke-dasharray', '1 1');
+      path.setAttribute('stroke-dashoffset', '1');
+      path.style.strokeDasharray = '1px 1px';
+      path.style.strokeDashoffset = '1px';
+      return;
+    }
+    const offset = total * (1 - drawProgressRef.current);
+    const dash = `${total} ${total}`;
+    path.setAttribute('stroke-dasharray', dash);
+    path.setAttribute('stroke-dashoffset', String(offset));
+    path.style.strokeDasharray = `${total}px ${total}px`;
+    path.style.strokeDashoffset = `${offset}px`;
+    path.style.opacity = '';
   }, []);
 
   // Re-stamp dashoffset after every commit — controlled props were resetting the stroke.
@@ -535,8 +571,10 @@ export function Trail({ edges }: { edges: Edges }) {
       if (!startEl || !path) {
         pathLen.current = 0;
         setLen(0);
+        setPathD('');
         samples.current = [];
         heroCross.current = null;
+        applyDrawProgress(0);
         return;
       }
 
@@ -564,12 +602,14 @@ export function Trail({ edges }: { edges: Edges }) {
       const bendY = bendEl
         ? bendEl.getBoundingClientRect().bottom - cr.top + 12
         : null;
-      const d = buildMobileTrailPath(path, from, to, width, firstCardTop, bendY);
+      // Probe samples GPS off-DOM — never stamp HIKE onto the visible path.
+      const d = buildMobileTrailPath(from, to, width, firstCardTop, bendY);
       setPathD(d);
       path.setAttribute('d', d);
-      const total = path.getTotalLength();
+      const total = d ? path.getTotalLength() : 0;
       pathLen.current = total;
       setLen(total);
+      applyDrawProgress(drawProgressRef.current);
 
       const step = Math.max(total / 400, 2);
       const pts: Sample[] = [];
@@ -658,7 +698,7 @@ export function Trail({ edges }: { edges: Edges }) {
         };
       }
       if (!hikeTailRef.current) {
-        hikeTailRef.current = hikeTailFromLake(path);
+        hikeTailRef.current = hikeTailFromLake();
       }
       d = mergePathD(leadInPath(from, via), hikeTailRef.current);
     }
@@ -679,6 +719,7 @@ export function Trail({ edges }: { edges: Edges }) {
     const total = path.getTotalLength();
     pathLen.current = total;
     setLen(total);
+    applyDrawProgress(drawProgressRef.current);
 
     const step = Math.max(total / 800, 2);
     const pts: Sample[] = [];
@@ -755,7 +796,7 @@ export function Trail({ edges }: { edges: Edges }) {
     edges.footerOrigin.set(
       (cr.left - page.left + WAYPOINTS.finish.x * scale) / page.width,
     );
-  }, [edges, isDesktop]);
+  }, [edges, isDesktop, applyDrawProgress]);
 
   const update = useCallback(() => {
     const c = containerRef.current;
@@ -1092,11 +1133,12 @@ export function Trail({ edges }: { edges: Edges }) {
           >
             <path
               ref={pathRef}
-              d={pathD}
+              d={pathD || undefined}
               stroke="#2F48D8"
               strokeWidth={HIKE_STROKE}
               strokeLinecap="round"
               strokeLinejoin="round"
+              style={{ opacity: pathD ? undefined : 0 }}
             />
           </svg>
 
@@ -1317,11 +1359,12 @@ export function Trail({ edges }: { edges: Edges }) {
           >
             <path
               ref={pathRef}
-              d={pathD}
+              d={pathD || undefined}
               stroke="#2F48D8"
               strokeWidth={HIKE_STROKE}
               strokeLinecap="round"
               strokeLinejoin="round"
+              style={{ opacity: pathD ? undefined : 0 }}
             />
           </svg>
 
