@@ -49,6 +49,7 @@ function ClearIntroBootOffHome() {
     document.documentElement.classList.remove(
       'trail-intro-lock',
       'trail-intro-booting',
+      'trail-intro-mobile',
     );
   }, [pathname]);
   return null;

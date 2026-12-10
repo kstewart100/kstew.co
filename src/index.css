@@ -946,7 +946,8 @@ html.trail-intro-lock body {
   overscroll-behavior: none;
 }
 
-html.trail-intro-lock [data-intro-k-target] {
+/* Desktop only — mobile intro leaves the nav K visible under the curtain. */
+html.trail-intro-lock:not(.trail-intro-mobile) [data-intro-k-target] {
   opacity: 0;
   transition: none;
 }

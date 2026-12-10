@@ -8,12 +8,8 @@ const SESSION_KEY = 'kstew-trail-intro-seen';
 /** Same mark as the nav badge — just larger in the center. */
 const INTRO_BADGE_CLASS = 'h-40 w-40 md:h-[11rem] md:w-[11rem]';
 /**
- * Sequence:
- * 1. Coin present on load (no appear tween)
- * 2. Tip pulse (same as trail tip)
- * 3. Cobalt wash
- * 4. Fly to header (ring fades)
- * 5. Curtain lift
+ * Desktop: coin → tip pulse → cobalt wash → fly to header → curtain lift.
+ * Mobile (max-width 767px): coin → tip pulse → curtain lift (no wash / fly).
  */
 /** Short beat with the coin on screen before the tip pulse starts. */
 const PULSE_AT_S = 0.35;
@@ -21,16 +17,20 @@ const PULSE_AT_S = 0.35;
 const PULSE_MS = 1400;
 const PULSE_SCALE = 1.75;
 const PULSE_EASE = [0.23, 1, 0.32, 1] as const;
-/** Cobalt flood after one full tip-pulse cycle. */
+/** Cobalt flood after one full tip-pulse cycle (desktop only). */
 const WASH_AT_S = PULSE_AT_S + PULSE_MS / 1000 + 0.15;
 const WASH_MS = 920;
-/** Hold the full cobalt field, then start the header handoff. */
+/** Hold the full cobalt field, then start the header handoff (desktop). */
 const INTRO_MS = Math.round((WASH_AT_S + WASH_MS / 1000 + 0.85) * 1000);
+/** Mobile: one pulse cycle + short hold, then curtain lift. */
+const MOBILE_INTRO_MS = Math.round((PULSE_AT_S + PULSE_MS / 1000 + 0.35) * 1000);
 /** K flies to the header badge (ring fades), then the cobalt curtain lifts. */
 const HAND_MS = 1100;
 const LIFT_MS = 1200;
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 const EASE_WASH = [0.22, 1, 0.36, 1] as const;
+
+const MOBILE_MQ = '(max-width: 767px)';
 
 type IntroPhase = 'idle' | 'play' | 'handoff' | 'lift' | 'done';
 
@@ -40,6 +40,12 @@ function prefersReducedMotion() {
   return (
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function isMobileIntro(): boolean {
+  return (
+    typeof window !== 'undefined' && window.matchMedia(MOBILE_MQ).matches
   );
 }
 
@@ -85,6 +91,10 @@ function readRect(el: Element | null): FlyRect | null {
   };
 }
 
+function setMobileIntroClass(on: boolean) {
+  document.documentElement.classList.toggle('trail-intro-mobile', on);
+}
+
 function IntroK({ hide = false }: { hide?: boolean }) {
   const reduceMotion = prefersReducedMotion();
 
@@ -105,7 +115,8 @@ function IntroK({ hide = false }: { hide?: boolean }) {
               delay: PULSE_AT_S,
               duration: PULSE_MS / 1000,
               ease: PULSE_EASE,
-              repeat: Infinity,
+              // Mobile: one beat then curtain. Desktop: keep pulsing under the wash.
+              repeat: isMobileIntro() ? 0 : Infinity,
               repeatDelay: 0,
             }}
           />
@@ -119,7 +130,7 @@ function IntroK({ hide = false }: { hide?: boolean }) {
   );
 }
 
-/** Fixed-position K that FLIPs from center into the header badge. */
+/** Fixed-position K that FLIPs from center into the header badge (desktop). */
 function FlyingK({ from, to }: { from: FlyRect; to: FlyRect }) {
   return (
     <motion.div
@@ -171,26 +182,29 @@ type FirstLoadIntroProps = {
 };
 
 /**
- * First-visit homepage intro:
- * coin on load → tip pulse → cobalt wash → fly to header (ring fades) → curtain lift.
+ * First-visit homepage intro.
+ * Desktop: coin → tip pulse → cobalt wash → fly to header → curtain lift.
+ * Mobile: coin → tip pulse → curtain lift (nav K already visible).
  * Skip with reduced motion; force with `?intro=1` (overrides Reduce Motion).
- * Note: `?hold=1` freezes before the header handoff / curtain lift.
+ * Note: `?hold=1` freezes before handoff / lift (after pulse on mobile).
  *
  * index.html always shows a paper+K boot veil on `/` so slow phones never paint
  * the trail piece-by-piece under an empty root. This component clears that veil.
  */
 export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
+  const [mobile] = useState(() => isMobileIntro());
   const [phase, setPhase] = useState<IntroPhase>(() => {
     const play = shouldPlayIntro();
     // Sync lock with the boot script; leave trail-intro-booting up until painted.
     if (play) {
       document.documentElement.classList.add('trail-intro-lock');
+      if (isMobileIntro()) setMobileIntroClass(true);
     }
     return play ? 'play' : 'done';
   });
   const [flyFrom, setFlyFrom] = useState<FlyRect | null>(null);
   const [flyTo, setFlyTo] = useState<FlyRect | null>(null);
-  /** Survives Strict Mode effect remounts so we only schedule handoff once. */
+  /** Survives Strict Mode effect remounts so we only schedule the next beat once. */
   const handoffTimerRef = useRef<number | null>(null);
 
   useLayoutEffect(() => {
@@ -202,6 +216,7 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
           document.documentElement.classList.remove(
             'trail-intro-lock',
             'trail-intro-booting',
+            'trail-intro-mobile',
           );
           onComplete?.();
         });
@@ -213,26 +228,32 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
     }
 
     document.documentElement.classList.add('trail-intro-lock');
+    setMobileIntroClass(mobile);
     // Wait one frame so the intro overlay is painted, then drop the boot veil.
     const bootClear = window.requestAnimationFrame(() => {
       document.documentElement.classList.remove('trail-intro-booting');
     });
 
-    // `?hold=1` freezes after the wash — skips handoff / lift for review.
+    // `?hold=1` freezes after pulse (mobile) / wash (desktop).
     if (phase === 'play' && introQuery().hold) {
       return () => window.cancelAnimationFrame(bootClear);
     }
 
     if (phase === 'play' && handoffTimerRef.current == null) {
       handoffTimerRef.current = window.setTimeout(() => {
-        setPhase('handoff');
-      }, INTRO_MS);
+        if (mobile) {
+          markIntroSeen();
+          setPhase('lift');
+        } else {
+          setPhase('handoff');
+        }
+      }, mobile ? MOBILE_INTRO_MS : INTRO_MS);
     }
     return () => window.cancelAnimationFrame(bootClear);
-  }, [phase, onComplete]);
+  }, [phase, onComplete, mobile]);
 
   useLayoutEffect(() => {
-    if (phase !== 'handoff') return;
+    if (mobile || phase !== 'handoff') return;
 
     const from =
       readRect(document.querySelector('[data-intro-k-coin]')) ??
@@ -252,22 +273,21 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
 
     setFlyFrom(from);
     setFlyTo(to);
-  }, [phase]);
+  }, [phase, mobile]);
 
   useEffect(() => {
-    if (phase !== 'handoff' || !flyFrom || !flyTo) return undefined;
+    if (mobile || phase !== 'handoff' || !flyFrom || !flyTo) return undefined;
 
     markIntroSeen();
     const liftAt = window.setTimeout(() => setPhase('lift'), HAND_MS);
     return () => window.clearTimeout(liftAt);
-  }, [phase, flyFrom, flyTo]);
+  }, [phase, flyFrom, flyTo, mobile]);
 
   useEffect(() => {
     if (phase !== 'lift') return undefined;
 
     const doneAt = window.setTimeout(() => {
-      // Unmount flying K while the real badge is still hidden; the done-phase
-      // layout effect reveals the nav K and clears the boot classes.
+      // Unmount overlay; the done-phase layout effect reveals the nav K / clears boot.
       setPhase('done');
     }, LIFT_MS);
     return () => window.clearTimeout(doneAt);
@@ -282,6 +302,7 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
       document.documentElement.classList.remove(
         'trail-intro-lock',
         'trail-intro-booting',
+        'trail-intro-mobile',
       );
     },
     [],
@@ -289,7 +310,7 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
 
   if (phase === 'done' || phase === 'idle') return null;
 
-  const handingOff = phase === 'handoff' || phase === 'lift';
+  const handingOff = !mobile && (phase === 'handoff' || phase === 'lift');
   const lifting = phase === 'lift';
   const flying = Boolean(handingOff && flyFrom && flyTo);
   const liftY =
@@ -314,17 +335,19 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
         >
           <div className="absolute inset-0 surface-grain" aria-hidden="true" />
 
-          <motion.div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-cobalt"
-            initial={{ clipPath: 'circle(0% at 50% 50%)' }}
-            animate={{ clipPath: 'circle(150% at 50% 50%)' }}
-            transition={{
-              delay: WASH_AT_S,
-              duration: WASH_MS / 1000,
-              ease: EASE_WASH,
-            }}
-          />
+          {!mobile ? (
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-cobalt"
+              initial={{ clipPath: 'circle(0% at 50% 50%)' }}
+              animate={{ clipPath: 'circle(150% at 50% 50%)' }}
+              transition={{
+                delay: WASH_AT_S,
+                duration: WASH_MS / 1000,
+                ease: EASE_WASH,
+              }}
+            />
+          ) : null}
 
           {/* Stage sized for the coin + tip-pulse expand (1.75×). */}
           <div className="absolute inset-0 flex items-center justify-center">
