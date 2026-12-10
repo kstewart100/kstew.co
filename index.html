@@ -29,7 +29,7 @@
     <title>Kyle Stewart · Senior Content Designer</title>
     <!--
       Critical intro boot styles must live here (not the JS CSS bundle) so the
-      paper veil + nav-K hide apply before React's first paint.
+      paper veil + K cover slow JS on mobile before React's first paint.
     -->
     <style>
       html.trail-intro-lock,
@@ -46,22 +46,50 @@
         position: fixed;
         inset: 0;
         z-index: 9999;
+        align-items: center;
+        justify-content: center;
         background: #f4efe6;
         pointer-events: none;
       }
       html.trail-intro-booting #trail-intro-boot {
-        display: block;
+        display: flex;
+      }
+      #trail-intro-boot svg {
+        width: 10rem;
+        height: 10rem;
+      }
+      @media (min-width: 768px) {
+        #trail-intro-boot svg {
+          width: 11rem;
+          height: 11rem;
+        }
       }
     </style>
     <script>
       (function () {
         try {
-          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          var path = location.pathname;
+          if (path !== '/' && path !== '') return;
+
+          // Always cover the homepage while JS loads — otherwise mobile paints
+          // the trail piece by piece under a blank root.
+          document.documentElement.classList.add('trail-intro-booting');
+
           var q = new URLSearchParams(location.search);
-          if (q.get('intro') === '1' || sessionStorage.getItem('kstew-trail-intro-seen') !== '1') {
-            document.documentElement.classList.add('trail-intro-lock', 'trail-intro-booting');
+          var force = q.get('intro') === '1';
+          var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          var unseen = true;
+          try {
+            unseen = sessionStorage.getItem('kstew-trail-intro-seen') !== '1';
+          } catch (e) {}
+
+          // Full intro locks scroll + hides the nav K. ?intro=1 wins over Reduce Motion.
+          if (force || (!reduce && unseen)) {
+            document.documentElement.classList.add('trail-intro-lock');
           }
-        } catch (e) {}
+        } catch (e) {
+          document.documentElement.classList.add('trail-intro-booting');
+        }
       })();
     </script>
     <!-- Google tag (gtag.js) -->
@@ -74,7 +102,31 @@
     </script>
   </head>
   <body>
-    <div id="trail-intro-boot" aria-hidden="true"></div>
+    <!-- Static coin matches FirstLoadIntro so slow phones wait on-brand, not blank. -->
+    <div id="trail-intro-boot" aria-hidden="true">
+      <svg viewBox="0 0 40 40" width="176" height="176" aria-hidden="true">
+        <circle
+          cx="20"
+          cy="20"
+          r="16.67"
+          fill="#F4EFE6"
+          stroke="#2F48D8"
+          stroke-width="4"
+          vector-effect="non-scaling-stroke"
+        />
+        <g
+          stroke="#2F48D8"
+          stroke-width="2.625"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M15.8 10.8v18.3" />
+          <path d="M26.3 13.6l-10.5 8.7" />
+          <path d="M17.3 21l8.5 7.8" />
+        </g>
+      </svg>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
     <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>

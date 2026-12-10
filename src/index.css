@@ -937,7 +937,9 @@ html.pt-animating {
 }
 
 /* First-load trail intro — mirrored in index.html <style> for first paint.
-   Keep these in sync; the HTML copy wins before the bundle loads. */
+   Keep these in sync; the HTML copy wins before the bundle loads.
+   Homepage always boots with trail-intro-booting (paper + K) so slow phones
+   never paint the trail under an empty root. */
 html.trail-intro-lock,
 html.trail-intro-lock body {
   overflow: hidden;
