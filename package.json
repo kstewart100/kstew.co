@@ -8,7 +8,8 @@
     "build": "npx vite build",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "preview": "npx vite preview",
-    "build:milford-contours": "node scripts/build-milford-contours.mjs"
+    "build:milford-contours": "node scripts/build-milford-contours.mjs",
+    "build:mobile-hike-points": "node scripts/build-mobile-hike-points.mjs"
   },
   "dependencies": {
     "@tabler/icons-react": "^3.56.0",

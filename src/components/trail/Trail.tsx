@@ -15,6 +15,7 @@ import {
 } from 'framer-motion';
 
 import { cardFillProgress, TRAIL_CARDS, WAYPOINTS } from './cards';
+import { MOBILE_HIKE_XY } from './mobileHikePoints';
 import {
   ARTBOARD_W,
   HIKE_FULL_PATH_D,
@@ -332,43 +333,15 @@ function withProbePath<T>(d: string, fn: (path: SVGPathElement) => T): T {
 
 let mobileHikeRawCache: Pt[] | null = null;
 
-/** GPS points from the lake join → Sandfly in artboard space (sampled once, then cached). */
+/** GPS points from the lake join → Sandfly in artboard space (pre-sampled at build time). */
 function mobileHikeRaw(): Pt[] {
   if (mobileHikeRawCache) return mobileHikeRawCache;
   const raw: Pt[] = [];
-  const ok = withProbePath(HIKE_FULL_PATH_D, (pathEl) => {
-    const total = pathEl.getTotalLength();
-    if (!(total > 0)) return false;
-
-    // Match desktop: skip the Te Anau Downs boat approach; start at the lake join.
-    const probe = Math.max(total / 2000, 1);
-    let joinLen = 0;
-    let bestD = Infinity;
-    for (let dist = 0; dist <= total; dist += probe) {
-      const p = pathEl.getPointAtLength(dist);
-      const d = (p.x - LAKE_JOIN.x) ** 2 + (p.y - LAKE_JOIN.y) ** 2;
-      if (d < bestD) {
-        bestD = d;
-        joinLen = dist;
-      }
-    }
-
-    const span = Math.max(total - joinLen, 1);
-    // Dense enough that truncated reveal doesn't read as large chord chunks.
-    const step = Math.max(span / 1600, 1.25);
-    for (let dist = joinLen; dist <= total; dist += step) {
-      const p = pathEl.getPointAtLength(dist);
-      raw.push({ x: p.x, y: p.y });
-    }
-    const end = pathEl.getPointAtLength(total);
-    const lastRaw = raw[raw.length - 1];
-    if (!lastRaw || lastRaw.x !== end.x || lastRaw.y !== end.y) {
-      raw.push({ x: end.x, y: end.y });
-    }
-    return true;
-  });
-  if (ok && raw.length) mobileHikeRawCache = raw;
-  return ok ? raw : [];
+  for (let i = 0; i + 1 < MOBILE_HIKE_XY.length; i += 2) {
+    raw.push({ x: MOBILE_HIKE_XY[i], y: MOBILE_HIKE_XY[i + 1] });
+  }
+  mobileHikeRawCache = raw;
+  return raw;
 }
 
 /**
@@ -381,9 +354,9 @@ function buildMobileTrailPath(
   width: number,
   firstCardTop: number | null,
   bendY: number | null,
-): string {
+): { d: string; pts: Pt[] } {
   const raw = mobileHikeRaw();
-  if (!raw.length) return '';
+  if (!raw.length) return { d: '', pts: [] };
 
   let minX = Infinity;
   let maxX = -Infinity;
@@ -482,7 +455,37 @@ function buildMobileTrailPath(
   for (let i = 1; i < mapped.length; i++) {
     parts.push(`L${mapped[i].x.toFixed(2)} ${mapped[i].y.toFixed(2)}`);
   }
-  return parts.join('');
+  return { d: parts.join(''), pts: mapped };
+}
+
+/**
+ * Even-spaced points along a polyline (same result as getPointAtLength on its `d`),
+ * in one forward walk instead of thousands of DOM length queries.
+ */
+function resamplePolyline(
+  pts: Pt[],
+  stepFor: (total: number) => number,
+): { total: number; samples: { len: number; x: number; y: number }[] } {
+  if (pts.length < 2) return { total: 0, samples: [] };
+  const lens = [0];
+  for (let i = 1; i < pts.length; i++) {
+    lens.push(lens[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  }
+  const total = lens[lens.length - 1];
+  if (!(total > 0)) return { total: 0, samples: [] };
+  const step = stepFor(total);
+  const samples: { len: number; x: number; y: number }[] = [];
+  let seg = 1;
+  const at = (dist: number) => {
+    while (seg < lens.length - 1 && lens[seg] < dist) seg++;
+    const a = pts[seg - 1];
+    const b = pts[seg];
+    const t = clamp01((dist - lens[seg - 1]) / (lens[seg] - lens[seg - 1] || 1));
+    return { len: dist, x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+  };
+  for (let dist = 0; dist <= total; dist += step) samples.push(at(dist));
+  if (samples[samples.length - 1].len < total) samples.push(at(total));
+  return { total, samples };
 }
 
 /** GPS spine from the lake join through Sandfly (sampled from HIKE_FULL_PATH_D). */
@@ -654,57 +657,33 @@ export function Trail({ edges }: { edges: Edges }) {
       const bendY = bendEl
         ? bendEl.getBoundingClientRect().bottom - cr.top + 12
         : null;
-      // Probe samples GPS off-DOM — never stamp HIKE onto the visible path.
-      const d = buildMobileTrailPath(from, to, width, firstCardTop, bendY);
+      // Spine is a polyline we already hold in memory — sample it in JS, never via the DOM
+      // (stamping the full `d` on the visible path paints the whole trail on iOS).
+      const spine = buildMobileTrailPath(from, to, width, firstCardTop, bendY);
+      const d = spine.d;
       setPathD(d);
       fullPathDRef.current = d;
-      path.setAttribute('d', d);
-      const total = d ? path.getTotalLength() : 0;
+      const { total, samples: even } = resamplePolyline(spine.pts, (t) =>
+        Math.max(t / 1400, 1.5),
+      );
       pathLen.current = total;
       setLen(total);
 
-      const step = Math.max(total / 1400, 1.5);
       // Lighter snake weight than desktop — keeps tip nearer mid while still
       // crediting sideways arc so reveal doesn't dump fold chunks.
       const mobileSnake = 0.28;
       const pts: Sample[] = [];
-      for (let dist = 0; dist <= total; dist += step) {
-        const p = path.getPointAtLength(dist);
-        if (!pts.length) {
-          pts.push({ len: dist, x: p.x, y: p.y, key: 0, maxY: p.y });
-        } else {
-          const prev = pts[pts.length - 1];
-          pts.push({
-            len: dist,
-            x: p.x,
-            y: p.y,
-            key: advanceSeekKey(
-              prev.key,
-              p.y - prev.y,
-              dist - prev.len,
-              mobileSnake,
-            ),
-            maxY: Math.max(prev.maxY, p.y),
-          });
-        }
-      }
-      const end = path.getPointAtLength(total);
-      const prev = pts[pts.length - 1];
-      if (!prev || prev.len < total) {
-        pts.push({
-          len: total,
-          x: end.x,
-          y: end.y,
-          key: prev
-            ? advanceSeekKey(
-                prev.key,
-                end.y - prev.y,
-                total - prev.len,
-                mobileSnake,
-              )
-            : 0,
-          maxY: prev ? Math.max(prev.maxY, end.y) : end.y,
-        });
+      for (const p of even) {
+        const prev = pts[pts.length - 1];
+        pts.push(
+          prev
+            ? {
+                ...p,
+                key: advanceSeekKey(prev.key, p.y - prev.y, p.len - prev.len, mobileSnake),
+                maxY: Math.max(prev.maxY, p.y),
+              }
+            : { ...p, key: 0, maxY: p.y },
+        );
       }
       samples.current = pts;
       applyDrawProgress(drawProgressRef.current);

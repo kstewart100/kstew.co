@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   motion,
@@ -11,14 +11,10 @@ import type { TrailCardData } from './cards';
 import { SectionIcon, sectionIdForCard } from './sectionIcons';
 import { TRAIL_ICON_PX } from './TripIcon';
 
-/** Design-size card (artboard units) — SVG path scales with the laid-out box. */
+/** Design-size card width (artboard units) — corner radius is 21/675 of the laid-out width. */
 const CARD_W = 675;
-const CARD_H = 375;
 const CORNER_R = 21;
 const BORDER = 4;
-
-/** Cobalt outline halves: top midpoint → left/right → meet at bottom midpoint. */
-const { left: BORDER_LEFT, right: BORDER_RIGHT } = cardBorderHalves();
 
 /** Soft elev: blur = 2× Y; opacity softens as the surface rises. */
 const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
@@ -45,6 +41,26 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
       : true,
   );
   const hoverBoost = useMotionValue(0);
+  const outlineRef = useRef<SVGSVGElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+
+  // Outline is drawn in real px so the stroke sits on the card edge at any aspect ratio.
+  useEffect(() => {
+    const el = outlineRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setBox((prev) =>
+        prev.w === width && prev.h === height ? prev : { w: width, h: height },
+      );
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const border = useMemo(
+    () => (box.w > 0 && box.h > 0 ? cardBorderHalves(box.w, box.h) : null),
+    [box.w, box.h],
+  );
 
   useEffect(() => {
     const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -96,18 +112,18 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
         <CardContent card={card} inverted />
       </motion.div>
       <svg
+        ref={outlineRef}
         aria-hidden="true"
         className={`pointer-events-none absolute inset-0 h-full w-full overflow-visible text-cobalt transition-colors duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
           isAbout
             ? ''
             : 'group-hover:text-cobalt-bright group-focus-visible:text-cobalt-bright'
         }`}
-        viewBox={`0 0 ${CARD_W} ${CARD_H}`}
         fill="none"
       >
-        {[BORDER_LEFT, BORDER_RIGHT].map((d) => (
+        {(border ? [border.left, border.right] : []).map((d, i) => (
           <motion.path
-            key={d}
+            key={i}
             d={d}
             stroke="currentColor"
             strokeWidth={BORDER + 1}
@@ -168,16 +184,17 @@ type BorderGeom = {
   midX: number;
 };
 
-function borderGeom(): BorderGeom {
+/** Stroke (BORDER + 1 px) centered BORDER/2 in, so its outer edge sits just past the card edge. */
+function borderGeom(w: number, h: number): BorderGeom {
   const i = BORDER / 2;
-  const r = CORNER_R - i;
+  const r = Math.max((CORNER_R / CARD_W) * w - i, 0);
   return {
     r,
     L: i,
-    R: CARD_W - i,
+    R: w - i,
     T: i,
-    B: CARD_H - i,
-    midX: CARD_W / 2,
+    B: h - i,
+    midX: w / 2,
   };
 }
 
@@ -185,8 +202,8 @@ function borderGeom(): BorderGeom {
  * Two border halves from the top-edge midpoint to the bottom-edge midpoint
  * (left via top-left/left/bottom-left; right via top-right/right/bottom-right).
  */
-function cardBorderHalves(): { left: string; right: string } {
-  const { r, L, R, T, B, midX } = borderGeom();
+function cardBorderHalves(w: number, h: number): { left: string; right: string } {
+  const { r, L, R, T, B, midX } = borderGeom(w, h);
 
   const left = [
     `M ${midX} ${T}`,
