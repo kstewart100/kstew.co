@@ -15,6 +15,7 @@ import {
 } from 'framer-motion';
 
 import { cardFillProgress, TRAIL_CARDS, WAYPOINTS } from './cards';
+import { MOBILE_HIKE_XY } from './mobileHikePoints';
 import {
   ARTBOARD_W,
   HIKE_FULL_PATH_D,
@@ -332,43 +333,15 @@ function withProbePath<T>(d: string, fn: (path: SVGPathElement) => T): T {
 
 let mobileHikeRawCache: Pt[] | null = null;
 
-/** GPS points from the lake join → Sandfly in artboard space (sampled once, then cached). */
+/** GPS points from the lake join → Sandfly in artboard space (pre-sampled at build time). */
 function mobileHikeRaw(): Pt[] {
   if (mobileHikeRawCache) return mobileHikeRawCache;
   const raw: Pt[] = [];
-  const ok = withProbePath(HIKE_FULL_PATH_D, (pathEl) => {
-    const total = pathEl.getTotalLength();
-    if (!(total > 0)) return false;
-
-    // Match desktop: skip the Te Anau Downs boat approach; start at the lake join.
-    const probe = Math.max(total / 2000, 1);
-    let joinLen = 0;
-    let bestD = Infinity;
-    for (let dist = 0; dist <= total; dist += probe) {
-      const p = pathEl.getPointAtLength(dist);
-      const d = (p.x - LAKE_JOIN.x) ** 2 + (p.y - LAKE_JOIN.y) ** 2;
-      if (d < bestD) {
-        bestD = d;
-        joinLen = dist;
-      }
-    }
-
-    const span = Math.max(total - joinLen, 1);
-    // Dense enough that truncated reveal doesn't read as large chord chunks.
-    const step = Math.max(span / 1600, 1.25);
-    for (let dist = joinLen; dist <= total; dist += step) {
-      const p = pathEl.getPointAtLength(dist);
-      raw.push({ x: p.x, y: p.y });
-    }
-    const end = pathEl.getPointAtLength(total);
-    const lastRaw = raw[raw.length - 1];
-    if (!lastRaw || lastRaw.x !== end.x || lastRaw.y !== end.y) {
-      raw.push({ x: end.x, y: end.y });
-    }
-    return true;
-  });
-  if (ok && raw.length) mobileHikeRawCache = raw;
-  return ok ? raw : [];
+  for (let i = 0; i + 1 < MOBILE_HIKE_XY.length; i += 2) {
+    raw.push({ x: MOBILE_HIKE_XY[i], y: MOBILE_HIKE_XY[i + 1] });
+  }
+  mobileHikeRawCache = raw;
+  return raw;
 }
 
 /**
