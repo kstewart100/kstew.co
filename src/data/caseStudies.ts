@@ -54,6 +54,16 @@ export const caseStudies: CaseStudy[] = [
     description:
       'Submitting a schedule is the last step before a TurboTax Live expert is hired. A content redesign cut the wall of rules and put guidance where experts needed it.',
   },
+  {
+    slug: 'exploring-whats-next-with-tools-and-experiments',
+    label: 'Side projects',
+    title: 'Exploring what’s next with tools and experiments',
+    pageTitle:
+      'Exploring what’s next with tools and experiments — Kyle Stewart',
+    previewImage: '/og-image.png?v=6',
+    description:
+      'Four tools I designed and built to explore what new AI tools can actually do. All four follow the same rules: facts first, sources named, and the decision left to me.',
+  },
 ];
 
 /** Old feature slugs → title-based paths (bookmarks / external links). */
