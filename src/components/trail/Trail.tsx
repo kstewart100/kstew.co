@@ -330,17 +330,11 @@ function withProbePath<T>(d: string, fn: (path: SVGPathElement) => T): T {
   }
 }
 
-/**
- * Mobile spine: desktop GPS from the lake join → Sandfly, fitted into the
- * period→footer column. Intro drops from the period and swerves into the first card.
- */
-function buildMobileTrailPath(
-  from: Pt,
-  to: Pt,
-  width: number,
-  firstCardTop: number | null,
-  bendY: number | null,
-): string {
+let mobileHikeRawCache: Pt[] | null = null;
+
+/** GPS points from the lake join → Sandfly in artboard space (sampled once, then cached). */
+function mobileHikeRaw(): Pt[] {
+  if (mobileHikeRawCache) return mobileHikeRawCache;
   const raw: Pt[] = [];
   const ok = withProbePath(HIKE_FULL_PATH_D, (pathEl) => {
     const total = pathEl.getTotalLength();
@@ -373,7 +367,23 @@ function buildMobileTrailPath(
     }
     return true;
   });
-  if (!ok || !raw.length) return '';
+  if (ok && raw.length) mobileHikeRawCache = raw;
+  return ok ? raw : [];
+}
+
+/**
+ * Mobile spine: desktop GPS from the lake join → Sandfly, fitted into the
+ * period→footer column. Intro drops from the period and swerves into the first card.
+ */
+function buildMobileTrailPath(
+  from: Pt,
+  to: Pt,
+  width: number,
+  firstCardTop: number | null,
+  bendY: number | null,
+): string {
+  const raw = mobileHikeRaw();
+  if (!raw.length) return '';
 
   let minX = Infinity;
   let maxX = -Infinity;
