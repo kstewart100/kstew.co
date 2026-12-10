@@ -1196,14 +1196,16 @@ export function Trail({ edges }: { edges: Edges }) {
                 ref={setCardEl(i)}
                 // First card sits over the spine + marker so nothing from the trail paints
                 // across its face; the card's own cobalt border stroke is the only path there.
-                className={
-                  card.id === 'measurement-setup' ? 'absolute z-[35]' : 'absolute z-10'
-                }
+                // Artboard height is a floor — three-line titles grow the card instead of
+                // overlapping the icon/CTA.
+                className={`absolute flex flex-col ${
+                  card.id === 'measurement-setup' ? 'z-[35]' : 'z-10'
+                }`}
                 style={{
                   left: `${(card.left / ARTBOARD_W) * 100}%`,
                   top: `${((card.top - TRAIL_CROP_Y_MIN) / TRAIL_CROP_H) * 100}%`,
                   width: `${(card.width / ARTBOARD_W) * 100}%`,
-                  height: `${(card.height / TRAIL_CROP_H) * 100}%`,
+                  minHeight: `${(card.height / TRAIL_CROP_H) * 100}%`,
                   scrollMarginTop: sectionId ? 88 : undefined,
                 }}
               >

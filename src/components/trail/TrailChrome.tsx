@@ -218,20 +218,10 @@ export const TrailFooter = React.forwardRef<HTMLElement, TrailFooterProps>(
             </div>
             <div className="h-px w-full bg-paper/20" />
             <div className="flex max-w-[576px] flex-col items-start gap-4">
-              <div className="flex items-center gap-4">
-                <img
-                  src="/images/k-badge.svg"
-                  alt=""
-                  width={40}
-                  height={40}
-                  className="h-10 w-10 shrink-0 opacity-75"
-                  decoding="async"
-                />
-                <p className={TRIP_LABEL_CLASS}>
-                  Made with care across California, New Zealand, and many other places
-                  with support from excellent friends.
-                </p>
-              </div>
+              <p className={TRIP_LABEL_CLASS}>
+                Made with care across California, New Zealand, and many other places
+                with support from excellent friends.
+              </p>
               <p className="font-mono text-sm leading-[1.05] opacity-75">
                 © Kyle Stewart 2026 · All rights reserved.
               </p>

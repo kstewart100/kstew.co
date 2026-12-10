@@ -8,6 +8,8 @@ import {
 
 const MotionLink = motion.create(Link);
 
+import { CompanyWordmark } from '../CompanyWordmark';
+import { CARD_BORDER, useCardOutline } from '../trail/cardOutline';
 import { SectionIcon } from '../trail/sectionIcons';
 import { TRAIL_ICON_PX } from '../trail/TripIcon';
 import type { TrailSectionId } from '../trail/TrailScrollSpy';
@@ -22,21 +24,13 @@ export type ExploreCardProps = {
   className?: string;
 };
 
-/** Match TrailCard artboard geometry so the outline wake reads identically. */
-const CARD_W = 675;
-const CARD_H = 375;
-const CORNER_R = 21;
-const BORDER = 4;
-
-const { left: BORDER_LEFT, right: BORDER_RIGHT } = cardBorderHalves();
-
 const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
 /** Snap lift + eased shadow (matches TrailCard; no transform transition). */
 const ELEV_SHADOW_HOVER =
   'hover:-translate-y-0.5 hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]';
 
 const BASE =
-  'flex h-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[6cqi]';
+  'flex w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[6cqi]';
 
 /**
  * TrailCard-matched placard for “Keep exploring”.
@@ -79,8 +73,11 @@ export function ExploreCard({
     f > 0 ? 'inset(0 0 0% 0)' : 'inset(0 0 100% 0)',
   );
   const strokeOffset = useTransform(fill, (f) => (f > 0 ? 0 : 1));
+  const { ref: outlineRef, halves } = useCardOutline();
 
-  const shellClass = `[container-type:inline-size] group relative block aspect-[675/375] w-full rounded-[3.11cqi] ${ELEV_SHADOW} ${ELEV_SHADOW_HOVER} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper ${className}`.trim();
+  // No fixed aspect — long titles must grow the card. flex-1 + overflow-hidden
+  // would zero the automatic min-height and crush the wordmark into the title.
+  const shellClass = `[container-type:inline-size] group relative flex w-full flex-col rounded-[3.11cqi] ${ELEV_SHADOW} ${ELEV_SHADOW_HOVER} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper ${className}`.trim();
 
   return (
     <MotionLink
@@ -114,17 +111,17 @@ export function ExploreCard({
         />
       </motion.div>
       <svg
+        ref={outlineRef}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 h-full w-full overflow-visible text-cobalt transition-colors duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:text-cobalt-bright group-focus-visible:text-cobalt-bright"
-        viewBox={`0 0 ${CARD_W} ${CARD_H}`}
         fill="none"
       >
-        {[BORDER_LEFT, BORDER_RIGHT].map((d) => (
+        {(halves ? [halves.left, halves.right] : []).map((d, i) => (
           <motion.path
-            key={d}
+            key={i}
             d={d}
             stroke="currentColor"
-            strokeWidth={BORDER + 1}
+            strokeWidth={CARD_BORDER + 1}
             strokeLinecap="round"
             strokeLinejoin="round"
             pathLength={1}
@@ -154,7 +151,7 @@ function CardContent({
 
   return (
     <>
-      <div className="flex min-h-0 flex-col gap-[2.4cqi]">
+      <div className="flex flex-col gap-[2.4cqi]">
         <CardMark kind={logo} />
         <Title className="text-[length:max(1.4rem,6.4cqi)] font-semibold leading-[1.1] tracking-[-0.025em]">
           {title}
@@ -184,7 +181,7 @@ function CardContent({
   );
 }
 
-const BRAND_MARK_H = 'h-[4.2cqi]';
+const BRAND_MARK_H = 'h-[4.2cqi] w-auto shrink-0 self-start';
 
 function CardMark({ kind }: { kind?: ExploreCardProps['logo'] }) {
   if (kind === 'home') {
@@ -196,99 +193,13 @@ function CardMark({ kind }: { kind?: ExploreCardProps['logo'] }) {
   }
 
   if (kind === 'intuit') {
-    return (
-      <BrandMark
-        label="Intuit"
-        src="/images/trail/logo-intuit-mark.png"
-        className={`${BRAND_MARK_H} aspect-[219/44]`}
-      />
-    );
+    return <CompanyWordmark name="Intuit" className={`${BRAND_MARK_H} aspect-[219/44]`} />;
   }
 
   if (kind === 'google') {
-    return (
-      <BrandMark
-        label="Google"
-        src="/images/trail/logo-google-mark.png"
-        className={`${BRAND_MARK_H} aspect-[183/60]`}
-      />
-    );
+    return <CompanyWordmark name="Google" className={`${BRAND_MARK_H} aspect-[183/60]`} />;
   }
 
   return null;
-}
-
-function BrandMark({
-  label,
-  src,
-  className,
-}: {
-  label: string;
-  src: string;
-  className: string;
-}) {
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      className={`block w-fit shrink-0 self-start bg-current ${className}`}
-      style={{
-        WebkitMaskImage: `url(${src})`,
-        maskImage: `url(${src})`,
-        WebkitMaskSize: 'contain',
-        maskSize: 'contain',
-        WebkitMaskRepeat: 'no-repeat',
-        maskRepeat: 'no-repeat',
-        WebkitMaskPosition: 'left center',
-        maskPosition: 'left center',
-      }}
-    />
-  );
-}
-
-type BorderGeom = {
-  r: number;
-  L: number;
-  R: number;
-  T: number;
-  B: number;
-  midX: number;
-};
-
-function borderGeom(): BorderGeom {
-  const i = BORDER / 2;
-  const r = CORNER_R - i;
-  return {
-    r,
-    L: i,
-    R: CARD_W - i,
-    T: i,
-    B: CARD_H - i,
-    midX: CARD_W / 2,
-  };
-}
-
-function cardBorderHalves(): { left: string; right: string } {
-  const { r, L, R, T, B, midX } = borderGeom();
-
-  const left = [
-    `M ${midX} ${T}`,
-    `L ${L + r} ${T}`,
-    `A ${r} ${r} 0 0 0 ${L} ${T + r}`,
-    `L ${L} ${B - r}`,
-    `A ${r} ${r} 0 0 0 ${L + r} ${B}`,
-    `L ${midX} ${B}`,
-  ].join(' ');
-
-  const right = [
-    `M ${midX} ${T}`,
-    `L ${R - r} ${T}`,
-    `A ${r} ${r} 0 0 1 ${R} ${T + r}`,
-    `L ${R} ${B - r}`,
-    `A ${r} ${r} 0 0 1 ${R - r} ${B}`,
-    `L ${midX} ${B}`,
-  ].join(' ');
-
-  return { left, right };
 }
 
