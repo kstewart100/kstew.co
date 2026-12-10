@@ -50,6 +50,7 @@ function ClearIntroBootOffHome() {
       'trail-intro-lock',
       'trail-intro-booting',
       'trail-intro-mobile',
+      'trail-intro-has-type',
     );
   }, [pathname]);
   return null;

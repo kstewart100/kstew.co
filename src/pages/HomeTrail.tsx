@@ -1,8 +1,12 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { motion, useMotionValue, type MotionValue } from 'framer-motion';
 
 import { TRAIL_CARDS } from '../components/trail/cards';
-import { FirstLoadIntro } from '../components/trail/FirstLoadIntro';
+import {
+  FirstLoadIntro,
+  shouldDeferTrailForIntro,
+} from '../components/trail/FirstLoadIntro';
 import { ARTBOARD_W, TRAIL_CROP_Y_MIN } from '../components/trail/pathData';
 import { Trail, type Edges } from '../components/trail/Trail';
 import { TrailFooter, TrailNav, TRAIL_RAIL } from '../components/trail/TrailChrome';
@@ -43,6 +47,21 @@ export function HomeTrail() {
   const heroOrigin = useMotionValue(0.34);
   const footerFill = useMotionValue(0);
   const footerOrigin = useMotionValue(0.742);
+  /**
+   * Mount Trail under the curtain after typing (not during — that stalls glyphs
+   * on both mobile and desktop). Mobile lift also waits on contentReady so topo
+   * + tip are painted underneath.
+   */
+  const [mobileIntro] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(max-width: 767px)').matches,
+  );
+  const [deferTrail] = useState(() => shouldDeferTrailForIntro());
+  const [mountTrail, setMountTrail] = useState(() => !deferTrail);
+  const [contentReady, setContentReady] = useState(
+    () => !deferTrail || !mobileIntro,
+  );
   const edges = useMemo<Edges>(
     () => ({
       heroFill,
@@ -57,6 +76,46 @@ export function HomeTrail() {
     [heroFill, heroOrigin, footerFill, footerOrigin],
   );
 
+  const requestTrail = useCallback(() => {
+    setMountTrail(true);
+  }, []);
+
+  // Wait until tip + topo exist. Measured ~3.2s after mount; overlapping that with
+  // typing (~1.85s) + read hold (1.6s) means the curtain can lift on the settle.
+  useLayoutEffect(() => {
+    if (!mountTrail || contentReady) return undefined;
+    let cancelled = false;
+    let raf = 0;
+
+    const markReady = () => {
+      if (cancelled) return;
+      cancelled = true;
+      // flushSync so the intro sees contentReady on the same turn tip/topo appear.
+      flushSync(() => setContentReady(true));
+    };
+
+    const poll = () => {
+      if (cancelled) return;
+      const tip = document.querySelector('[data-trail-tip]');
+      const topo = document.querySelector<HTMLImageElement>('[data-trail-topo]');
+      const tipOk = Boolean(tip && tip.getBoundingClientRect().width > 0);
+      const topoOk = !topo || topo.complete;
+      if (tipOk && topoOk) {
+        markReady();
+        return;
+      }
+      raf = window.requestAnimationFrame(poll);
+    };
+
+    raf = window.requestAnimationFrame(poll);
+    const failsafe = window.setTimeout(markReady, 10000);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(failsafe);
+    };
+  }, [mountTrail, contentReady]);
+
   return (
     <main
       ref={mainRef}
@@ -68,7 +127,10 @@ export function HomeTrail() {
         } as React.CSSProperties
       }
     >
-      <FirstLoadIntro />
+      <FirstLoadIntro
+        contentReady={contentReady}
+        onRequestContent={deferTrail ? requestTrail : undefined}
+      />
       <TrailScrollSpy rootRef={mainRef} />
       <TrailNav veilTargetRef={heroRef} />
 
@@ -182,7 +244,7 @@ export function HomeTrail() {
                     ref={startRef}
                     aria-hidden="true"
                     data-departed="false"
-                    className="home-trail__hero-period relative ml-[0.06em] inline-block box-border border-transparent bg-cobalt align-baseline data-[departed=true]:border-cobalt data-[departed=true]:bg-paper"
+                    className="home-trail__hero-period relative ml-[0.06em] inline-block box-border border-transparent bg-snow align-baseline data-[departed=true]:border-cobalt data-[departed=true]:bg-paper"
                   />
                 </span>
               </h1>
@@ -202,7 +264,11 @@ export function HomeTrail() {
       </div>
 
       <section className="relative z-10 overflow-visible bg-cobalt-wash" aria-label="Work">
-        <Trail edges={edges} />
+        {mountTrail ? (
+          <Trail edges={edges} />
+        ) : (
+          <div className="min-h-[100svh]" aria-hidden="true" />
+        )}
       </section>
 
       <TrailFooter ref={footerRef}>
