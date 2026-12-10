@@ -773,7 +773,7 @@ export function Trail({ edges }: { edges: Edges }) {
     }
 
     path.setAttribute('d', d);
-    const total = path.getTotalLength();
+    const total = d ? path.getTotalLength() : 0;
     pathLen.current = total;
     setLen(total);
 
@@ -966,7 +966,9 @@ export function Trail({ edges }: { edges: Edges }) {
     const path = pathRef.current;
     let localX = best.x * scale;
     let localY = (best.y - pathY0) * scale;
-    if (path && isDesktop) {
+    // applyDrawProgress may clear `d` at progress 0 (Safari blank-ahead). Don't
+    // call getPointAtLength on an empty path — sample coords stay as fallback.
+    if (path && isDesktop && path.getAttribute('d')) {
       const tip = path.getPointAtLength(path.getTotalLength());
       const svg = path.ownerSVGElement;
       const ctm = path.getScreenCTM();

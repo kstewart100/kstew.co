@@ -37,12 +37,11 @@ const WAKE_EASE = [0.23, 1, 0.32, 1] as const;
 
 /**
  * A card beside the Milford spine. Starts cobalt; a paper copy sits over it, clipped from
- * the bottom. Fill (0–1) tracks how far down the path the marker has reached through the
- * card. On impact, paper splashes in immediately (pond wake) and the cobalt outline flares
- * to both side edges, then both descend with the tips on the fill line.
+ * the bottom. Scroll fill is binary: once the tip kisses the card it snaps to paper + full
+ * outline; scroll back above the card and it empties. No partial scrub states.
  *
- * Hover/focus also wakes any card to paper + blue outline (same language as ExploreCard),
- * without undoing a scroll-driven fill once the tip has already passed.
+ * Hover/focus wakes any card to paper + blue outline (same language as ExploreCard) with a
+ * short splash ease, without undoing a scroll-driven fill once the tip has already passed.
  *
  * Type and padding use container query units so they scale with the artboard-sized box
  * (675×375 in Figma) instead of overflowing at narrower viewports.
@@ -77,9 +76,12 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
     return () => controls.stop();
   }, [active, fineHover, hoverBoost, reduceMotion]);
 
-  // Scroll tip OR hover — whichever is farther — drives paper fill + outline.
-  const visualFill = useTransform([fill, hoverBoost], ([scroll, hover]) =>
-    Math.max(scroll as number, hover as number),
+  // Scroll is all-or-nothing: tip on the card → full paper; tip above → empty.
+  // Hover still eases through splashFill so the wake reads on pointer enter/leave.
+  const scrollLatch = useTransform(fill, (f): number => (f > 0 ? 1 : 0));
+  const visualFill = useTransform(
+    [scrollLatch, hoverBoost],
+    ([scroll, hover]: number[]) => Math.max(scroll, hover),
   );
   const clipPath = useTransform(visualFill, (f) => {
     const v = splashFill(f);
@@ -234,25 +236,22 @@ function borderHalfSegments() {
 }
 
 /**
- * Fraction of card height after the tip crosses the top edge before paper + outline
- * finish. Tiny on purpose — reads as near-instant on contact.
+ * Hover wake band: compresses the 0→1 hoverBoost ease so paper + outline finish early
+ * in the enter animation. Scroll fill never sees this — it latches to 0 or 1 upstream.
  */
 const IMPACT_BAND = 0.1;
 
-/**
- * Near-instant wake: once the tip kisses the card's top edge, paper fills through the
- * card over a few percent of travel — not the full tip descent.
- */
+/** Hover splash ease. Scroll path already latched; binary inputs stay binary. */
 function splashFill(f: number): number {
   if (f <= 0) return 0;
   if (f >= IMPACT_BAND) return 1;
-  // Ease-out so the first pixels of contact dump most of the fill.
+  // Ease-out so the first frames of hover dump most of the fill.
   return 1 - Math.pow(1 - f / IMPACT_BAND, 3);
 }
 
 /**
- * Outline tracks the same near-instant wake: flare to the side edges, then race down
- * with the paper frontier and meet at the bottom midpoint.
+ * Outline tracks the same wake as paper: flare to the side edges, then race down
+ * with the paper frontier and meet at the bottom midpoint. Full latch → full outline.
  */
 function borderProgressForFill(f: number): number {
   const { top, corner, side, bottom, total, T, B, r } = BORDER_SEGMENTS;

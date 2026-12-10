@@ -145,6 +145,12 @@ function ChipGlyph({ chip }: { chip: ChipDef }) {
   );
 }
 
+/** Framer Motion interpolates px numbers; vmin strings snap to the end state. */
+function vminPx(n: number) {
+  if (typeof window === 'undefined') return n;
+  return (n * Math.min(window.innerWidth, window.innerHeight)) / 100;
+}
+
 function IntroChip({
   chip,
   rest,
@@ -159,10 +165,10 @@ function IntroChip({
   // Slam in from alternating sides / above — land on the same pog stack.
   const delay = 0.12 + index * (3.1 / Math.max(total - 1, 1));
   const fromLeft = index % 2 === 0;
-  const startX = fromLeft ? -36 - (index % 4) * 2 : 36 + (index % 4) * 2;
-  const startY = -28 - (index % 3) * 4;
-  const midX = fromLeft ? -8 : 8;
-  const midY = -14;
+  const startX = vminPx(fromLeft ? -36 - (index % 4) * 2 : 36 + (index % 4) * 2);
+  const startY = vminPx(-28 - (index % 3) * 4);
+  const midX = vminPx(fromLeft ? -8 : 8);
+  const midY = vminPx(-14);
   const spinIn = chip.rotate + (fromLeft ? -120 : 120);
 
   return (
@@ -176,15 +182,15 @@ function IntroChip({
       <motion.div
         className={`flex h-[5rem] w-[5rem] items-center justify-center rounded-full md:h-[5.5rem] md:w-[5.5rem] ${TONE_CLASS[chip.tone]}`}
         initial={{
-          x: `${startX}vmin`,
-          y: `${startY}vmin`,
+          x: startX,
+          y: startY,
           scale: 0.55,
           opacity: 0,
           rotate: spinIn,
         }}
         animate={{
-          x: [`${startX}vmin`, `${midX}vmin`, '0vmin'],
-          y: [`${startY}vmin`, `${midY}vmin`, '0vmin'],
+          x: [startX, midX, 0],
+          y: [startY, midY, 0],
           scale: [0.55, 1.12, 1],
           opacity: [0, 1, 1],
           rotate: [spinIn, chip.rotate + (fromLeft ? 18 : -18), chip.rotate],
