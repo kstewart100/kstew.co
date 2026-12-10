@@ -279,6 +279,32 @@ function sampleCubic(p0: Pt, p1: Pt, p2: Pt, p3: Pt, steps = 28): Pt[] {
   return pts;
 }
 
+/** Polyline `d` covering samples from the start through `drawLen` (inclusive). */
+function truncateSamplesToLen(pts: Sample[], drawLen: number): string {
+  if (!(drawLen > 0) || pts.length === 0) return '';
+  const parts: string[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const s = pts[i];
+    if (s.len <= drawLen + 1e-4) {
+      parts.push(
+        `${parts.length ? 'L' : 'M'}${s.x.toFixed(2)} ${s.y.toFixed(2)}`,
+      );
+      continue;
+    }
+    if (i > 0) {
+      const a = pts[i - 1];
+      const t = clamp01((drawLen - a.len) / (s.len - a.len || 1));
+      const x = a.x + t * (s.x - a.x);
+      const y = a.y + t * (s.y - a.y);
+      parts.push(
+        `${parts.length ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`,
+      );
+    }
+    break;
+  }
+  return parts.join('');
+}
+
 /**
  * Off-DOM path for getTotalLength / getPointAtLength — never mutate the visible spine
  * (stamping HIKE_FULL_PATH_D on pathRef paints the whole trail ahead of the tip on iOS).
@@ -493,6 +519,8 @@ export function Trail({ edges }: { edges: Edges }) {
   const [len, setLen] = useState(0);
   /** Empty until measure — never paint HIKE_FULL_PATH_D undashed on the live spine. */
   const [pathD, setPathD] = useState('');
+  /** Full spine `d` — visible path is truncated to draw progress (Safari ignores dash paint). */
+  const fullPathDRef = useRef('');
   /** Match the movable marker to the stationary Get out. period (px). */
   const [markerSize, setMarkerSize] = useState(MARKER_SIZE_FALLBACK);
   /** After leaving the start square: paper center + cobalt stroke (card-hit look). */
@@ -525,28 +553,35 @@ export function Trail({ edges }: { edges: Edges }) {
     drawProgressRef.current = clamp01(progress);
     const path = pathRef.current;
     if (!path) return;
-    // Real path length — pathLength=1 + "1 1" resolves to 1px dashes and paints the
-    // whole spine ahead of the tip. Set attributes + px styles for iOS Safari.
+    // Safari ignores stroke-dash paint for this spine — truncate `d` so undrawn
+    // geometry is not in the DOM.
+    const total = pathLen.current || 0;
+    const p = drawProgressRef.current;
+    const full = fullPathDRef.current;
+    path.style.removeProperty('stroke-dasharray');
+    path.style.removeProperty('stroke-dashoffset');
+    path.removeAttribute('stroke-dasharray');
+    path.removeAttribute('stroke-dashoffset');
     path.removeAttribute('pathLength');
-    const total = pathLen.current || path.getTotalLength();
-    if (!(total > 0)) {
+
+    if (!(total > 0) || !full || p <= 0 || samples.current.length === 0) {
       path.style.opacity = '0';
-      path.setAttribute('stroke-dasharray', '1 1');
-      path.setAttribute('stroke-dashoffset', '1');
-      path.style.strokeDasharray = '1px 1px';
-      path.style.strokeDashoffset = '1px';
+      path.removeAttribute('d');
       return;
     }
-    const offset = total * (1 - drawProgressRef.current);
-    const dash = `${total} ${total}`;
-    path.setAttribute('stroke-dasharray', dash);
-    path.setAttribute('stroke-dashoffset', String(offset));
-    path.style.strokeDasharray = `${total}px ${total}px`;
-    path.style.strokeDashoffset = `${offset}px`;
+
+    const drawLen = p * total;
+    const trunc = truncateSamplesToLen(samples.current, drawLen);
+    if (!trunc) {
+      path.style.opacity = '0';
+      path.removeAttribute('d');
+      return;
+    }
+    path.setAttribute('d', trunc);
     path.style.opacity = '';
   }, []);
 
-  // Re-stamp dashoffset after every commit — controlled props were resetting the stroke.
+  // Re-apply truncated `d` after every commit so React can't restamp a full spine.
   useLayoutEffect(() => {
     applyDrawProgress(drawProgressRef.current);
   });
@@ -572,6 +607,7 @@ export function Trail({ edges }: { edges: Edges }) {
         pathLen.current = 0;
         setLen(0);
         setPathD('');
+        fullPathDRef.current = '';
         samples.current = [];
         heroCross.current = null;
         applyDrawProgress(0);
@@ -605,11 +641,11 @@ export function Trail({ edges }: { edges: Edges }) {
       // Probe samples GPS off-DOM — never stamp HIKE onto the visible path.
       const d = buildMobileTrailPath(from, to, width, firstCardTop, bendY);
       setPathD(d);
+      fullPathDRef.current = d;
       path.setAttribute('d', d);
       const total = d ? path.getTotalLength() : 0;
       pathLen.current = total;
       setLen(total);
-      applyDrawProgress(drawProgressRef.current);
 
       const step = Math.max(total / 400, 2);
       const pts: Sample[] = [];
@@ -642,6 +678,7 @@ export function Trail({ edges }: { edges: Edges }) {
         });
       }
       samples.current = pts;
+      applyDrawProgress(drawProgressRef.current);
 
       const edgeEl = edges.heroEdgeRef.current;
       const edgeY = edgeEl
@@ -703,6 +740,7 @@ export function Trail({ edges }: { edges: Edges }) {
       d = mergePathD(leadInPath(from, via), hikeTailRef.current);
     }
     setPathD(d);
+    fullPathDRef.current = d;
 
     if (!path) {
       pathLen.current = 0;
@@ -719,7 +757,6 @@ export function Trail({ edges }: { edges: Edges }) {
     const total = path.getTotalLength();
     pathLen.current = total;
     setLen(total);
-    applyDrawProgress(drawProgressRef.current);
 
     const step = Math.max(total / 800, 2);
     const pts: Sample[] = [];
@@ -752,6 +789,7 @@ export function Trail({ edges }: { edges: Edges }) {
       });
     }
     samples.current = pts;
+    applyDrawProgress(drawProgressRef.current);
 
     // Anchor each trip marker to the path point closest to its linked photo center.
     // Sandfly is the finish — pin to the exact path end so it matches the tip.
@@ -865,35 +903,63 @@ export function Trail({ edges }: { edges: Edges }) {
       seekY = first.y + introT * (midSeekY - first.y);
     }
 
-    // Map viewport Y through the path's Y span onto the monotonic seek key so
-    // sideways / uphill snakes consume scroll instead of teleporting the marker.
-    const ySpan = last.y - first.y || 1;
-    const yT = clamp01((seekY - first.y) / ySpan);
-    const targetKey = first.key + yT * (last.key - first.key);
-
+    // Desktop: map Y through the monotonic seek key so sideways/uphill snakes
+    // consume scroll. Mobile: seek by path Y directly — key overshoot parks the
+    // tip below mid and feels laggy.
     let best = first;
-    for (let i = 1; i < pts.length; i++) {
-      if (pts[i].key >= targetKey) {
-        const a = pts[i - 1];
-        const b = pts[i];
-        const t = (targetKey - a.key) / (b.key - a.key || 1);
-        const clamped = clamp01(t);
-        const y = a.y + clamped * (b.y - a.y);
-        best = {
-          len: a.len + clamped * (b.len - a.len),
-          x: a.x + clamped * (b.x - a.x),
-          y,
-          key: targetKey,
-          // Farthest-down Y along the path so far (a.maxY covers [0..a]; include this segment).
-          maxY: Math.max(a.maxY, y),
-        };
-        break;
+    if (!isDesktop) {
+      if (seekY <= first.y) {
+        best = first;
+      } else if (seekY >= last.y) {
+        best = last;
+      } else {
+        for (let i = 1; i < pts.length; i++) {
+          if (pts[i].y >= seekY) {
+            const a = pts[i - 1];
+            const b = pts[i];
+            const t = (seekY - a.y) / (b.y - a.y || 1);
+            const clamped = clamp01(t);
+            const y = a.y + clamped * (b.y - a.y);
+            best = {
+              len: a.len + clamped * (b.len - a.len),
+              x: a.x + clamped * (b.x - a.x),
+              y,
+              key: a.key + clamped * (b.key - a.key),
+              maxY: Math.max(a.maxY, y),
+            };
+            break;
+          }
+          best = pts[i];
+        }
       }
-      best = pts[i];
-    }
+    } else {
+      const ySpan = last.y - first.y || 1;
+      const yT = clamp01((seekY - first.y) / ySpan);
+      const targetKey = first.key + yT * (last.key - first.key);
 
-    if (targetKey <= first.key) best = first;
-    if (targetKey >= last.key) best = last;
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i].key >= targetKey) {
+          const a = pts[i - 1];
+          const b = pts[i];
+          const t = (targetKey - a.key) / (b.key - a.key || 1);
+          const clamped = clamp01(t);
+          const y = a.y + clamped * (b.y - a.y);
+          best = {
+            len: a.len + clamped * (b.len - a.len),
+            x: a.x + clamped * (b.x - a.x),
+            y,
+            key: targetKey,
+            // Farthest-down Y along the path so far (a.maxY covers [0..a]; include this segment).
+            maxY: Math.max(a.maxY, y),
+          };
+          break;
+        }
+        best = pts[i];
+      }
+
+      if (targetKey <= first.key) best = first;
+      if (targetKey >= last.key) best = last;
+    }
 
     const total = pathLen.current;
     // Tip center = geometric dash end; pull back half stroke so round-cap paint
@@ -903,12 +969,13 @@ export function Trail({ edges }: { edges: Edges }) {
     const progress = total > 0 ? drawLen / total : 0;
     applyDrawProgress(progress);
 
-    // Position the marker from the SVG CTM so it shares the hike tip's screen transform.
+    // Tip from sample coords on mobile (page-pixel spine). Desktop uses CTM on
+    // the truncated visible path (end ≈ tip).
     const path = pathRef.current;
     let localX = best.x * scale;
     let localY = (best.y - pathY0) * scale;
-    if (path) {
-      const tip = path.getPointAtLength(Math.min(best.len, total));
+    if (path && isDesktop) {
+      const tip = path.getPointAtLength(path.getTotalLength());
       const svg = path.ownerSVGElement;
       const ctm = path.getScreenCTM();
       if (svg && ctm) {
@@ -945,24 +1012,20 @@ export function Trail({ edges }: { edges: Edges }) {
       }
     }
 
-    // Imperative tip transform — same turn as stroke dash (Framer x/y lagged the path).
+    // Imperative tip transform — same turn as stroke reveal (Framer x/y lagged the path).
+    // Mobile: hide tip over card faces so it never paints on card copy.
     if (tipRef.current) {
       tipRef.current.style.transform = `translate3d(${localX}px, ${localY}px, 0)`;
-      // Mobile weave can cross card faces — hide the tip while it's over a card.
       if (!isDesktop) {
-        const tipScreenX = crNow.left + localX;
-        const tipScreenY = crNow.top + localY;
-        const tipR = markerSize / 2;
-        const overCard = cardEls.current.some((el) => {
+        const tipR = tipRef.current.getBoundingClientRect();
+        const tx = tipR.left + tipR.width / 2;
+        const ty = tipR.top + tipR.height / 2;
+        const tipOverCard = cardEls.current.some((el) => {
           if (!el) return false;
           const r = el.getBoundingClientRect();
-          const cx = Math.max(r.left, Math.min(tipScreenX, r.right));
-          const cy = Math.max(r.top, Math.min(tipScreenY, r.bottom));
-          const dx = tipScreenX - cx;
-          const dy = tipScreenY - cy;
-          return dx * dx + dy * dy < tipR * tipR;
+          return tx >= r.left && tx <= r.right && ty >= r.top && ty <= r.bottom;
         });
-        tipRef.current.style.opacity = overCard ? '0' : '';
+        tipRef.current.style.opacity = tipOverCard ? '0' : '';
       } else if (tipRef.current.style.opacity) {
         tipRef.current.style.opacity = '';
       }
@@ -1133,7 +1196,6 @@ export function Trail({ edges }: { edges: Edges }) {
           >
             <path
               ref={pathRef}
-              d={pathD || undefined}
               stroke="#2F48D8"
               strokeWidth={HIKE_STROKE}
               strokeLinecap="round"
@@ -1359,7 +1421,6 @@ export function Trail({ edges }: { edges: Edges }) {
           >
             <path
               ref={pathRef}
-              d={pathD || undefined}
               stroke="#2F48D8"
               strokeWidth={HIKE_STROKE}
               strokeLinecap="round"
@@ -1389,7 +1450,7 @@ export function Trail({ edges }: { edges: Edges }) {
             <div
               ref={tipRef}
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 z-30 will-change-transform"
+              className="pointer-events-none absolute left-0 top-0 z-[6] will-change-transform"
             >
               {!reduceMotion && (
                 <motion.div
