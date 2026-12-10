@@ -45,6 +45,31 @@ function advanceSeekKey(key: number, dy: number, ds: number) {
   return key + down + SNAKE_KEY_WEIGHT * Math.max(0, ds - down);
 }
 
+function truncateSamplesToLen(pts: Sample[], drawLen: number): string {
+  if (!(drawLen > 0) || pts.length === 0) return '';
+  const parts: string[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const s = pts[i];
+    if (s.len <= drawLen + 1e-4) {
+      parts.push(
+        `${parts.length ? 'L' : 'M'}${s.x.toFixed(2)} ${s.y.toFixed(2)}`,
+      );
+      continue;
+    }
+    if (i > 0) {
+      const a = pts[i - 1];
+      const t = clamp01((drawLen - a.len) / (s.len - a.len || 1));
+      const x = a.x + t * (s.x - a.x);
+      const y = a.y + t * (s.y - a.y);
+      parts.push(
+        `${parts.length ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`,
+      );
+    }
+    break;
+  }
+  return parts.join('');
+}
+
 /**
  * Sandbox map: topo + real GPS spine only. No work cards, hero, or footer chrome.
  * Cobalt hike draws on scroll with the tip. Debug pill stays on.
@@ -77,29 +102,32 @@ export function HikeMap() {
   const dotY = useMotionValue(0);
   /** Drawn hike fraction — reapplied after React commits so stroke can't lag the tip. */
   const drawProgressRef = useRef(0);
+  const fullPathDRef = useRef(HIKE_FULL_PATH_D);
 
   const applyDrawProgress = useCallback((progress: number) => {
     drawProgressRef.current = clamp01(progress);
     const path = pathRef.current;
     if (!path) return;
-    // Real path length — pathLength=1 + "1 1" resolves to 1px dashes and paints the
-    // whole spine ahead of the tip. Attributes + px styles for WebKit.
+    // Safari ignores dash paint — truncate `d` to the revealed length.
+    const total = pathLen.current || 0;
+    const p = drawProgressRef.current;
+    path.style.removeProperty('stroke-dasharray');
+    path.style.removeProperty('stroke-dashoffset');
+    path.removeAttribute('stroke-dasharray');
+    path.removeAttribute('stroke-dashoffset');
     path.removeAttribute('pathLength');
-    const total = pathLen.current || path.getTotalLength();
-    if (!(total > 0)) {
+    if (!(total > 0) || p <= 0 || samples.current.length === 0) {
       path.style.opacity = '0';
-      path.setAttribute('stroke-dasharray', '1 1');
-      path.setAttribute('stroke-dashoffset', '1');
-      path.style.strokeDasharray = '1px 1px';
-      path.style.strokeDashoffset = '1px';
+      path.removeAttribute('d');
       return;
     }
-    const offset = total * (1 - drawProgressRef.current);
-    const dash = `${total} ${total}`;
-    path.setAttribute('stroke-dasharray', dash);
-    path.setAttribute('stroke-dashoffset', String(offset));
-    path.style.strokeDasharray = `${total}px ${total}px`;
-    path.style.strokeDashoffset = `${offset}px`;
+    const trunc = truncateSamplesToLen(samples.current, p * total);
+    if (!trunc) {
+      path.style.opacity = '0';
+      path.removeAttribute('d');
+      return;
+    }
+    path.setAttribute('d', trunc);
     path.style.opacity = '';
   }, []);
 
@@ -116,6 +144,7 @@ export function HikeMap() {
     const scale = width / ARTBOARD_W;
     scaleRef.current = scale;
 
+    fullPathDRef.current = HIKE_FULL_PATH_D;
     path.setAttribute('d', HIKE_FULL_PATH_D);
     const total = path.getTotalLength();
     pathLen.current = total;
@@ -150,6 +179,7 @@ export function HikeMap() {
       });
     }
     samples.current = pts;
+    applyDrawProgress(drawProgressRef.current);
 
     const pathEnd = pts[pts.length - 1];
     tripAnchors.current = TRAIL_TRIP_MARKERS.map((marker) => {
@@ -161,7 +191,7 @@ export function HikeMap() {
       const { x: px, y: py } = photoCenter(photo);
       return pathVisitNearest(pts, px, py, marker.pass ?? 1);
     });
-  }, []);
+  }, [applyDrawProgress]);
 
   const update = useCallback(() => {
     const c = containerRef.current;
@@ -325,11 +355,11 @@ export function HikeMap() {
         >
           <path
             ref={pathRef}
-            d={HIKE_FULL_PATH_D}
             stroke="#2F48D8"
             strokeWidth={HIKE_STROKE}
             strokeLinecap="round"
             strokeLinejoin="round"
+            style={{ opacity: len > 0 ? undefined : 0 }}
           />
         </svg>
 
