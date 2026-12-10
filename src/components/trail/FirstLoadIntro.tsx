@@ -56,8 +56,9 @@ function introQuery() {
 
 function shouldPlayIntro(): boolean {
   if (typeof window === 'undefined') return false;
-  if (prefersReducedMotion()) return false;
+  // ?intro=1 must win so mobile QA works even with Reduce Motion on.
   if (introQuery().force) return true;
+  if (prefersReducedMotion()) return false;
   try {
     return sessionStorage.getItem(SESSION_KEY) !== '1';
   } catch {
@@ -172,20 +173,18 @@ type FirstLoadIntroProps = {
 /**
  * First-visit homepage intro:
  * coin on load → tip pulse → cobalt wash → fly to header (ring fades) → curtain lift.
- * Skip with reduced motion; force with `?intro=1`.
+ * Skip with reduced motion; force with `?intro=1` (overrides Reduce Motion).
  * Note: `?hold=1` freezes before the header handoff / curtain lift.
+ *
+ * index.html always shows a paper+K boot veil on `/` so slow phones never paint
+ * the trail piece-by-piece under an empty root. This component clears that veil.
  */
 export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
   const [phase, setPhase] = useState<IntroPhase>(() => {
     const play = shouldPlayIntro();
-    // Sync with the index.html boot script — hide nav K before first paint.
+    // Sync lock with the boot script; leave trail-intro-booting up until painted.
     if (play) {
       document.documentElement.classList.add('trail-intro-lock');
-    } else {
-      document.documentElement.classList.remove(
-        'trail-intro-lock',
-        'trail-intro-booting',
-      );
     }
     return play ? 'play' : 'done';
   });
@@ -196,11 +195,21 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
 
   useLayoutEffect(() => {
     if (phase === 'done' || phase === 'idle') {
-      document.documentElement.classList.remove(
-        'trail-intro-lock',
-        'trail-intro-booting',
-      );
-      return undefined;
+      // Double rAF: let the first React frame paint under the veil, then lift.
+      let inner = 0;
+      const outer = window.requestAnimationFrame(() => {
+        inner = window.requestAnimationFrame(() => {
+          document.documentElement.classList.remove(
+            'trail-intro-lock',
+            'trail-intro-booting',
+          );
+          onComplete?.();
+        });
+      });
+      return () => {
+        window.cancelAnimationFrame(outer);
+        window.cancelAnimationFrame(inner);
+      };
     }
 
     document.documentElement.classList.add('trail-intro-lock');
@@ -220,7 +229,7 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
       }, INTRO_MS);
     }
     return () => window.cancelAnimationFrame(bootClear);
-  }, [phase]);
+  }, [phase, onComplete]);
 
   useLayoutEffect(() => {
     if (phase !== 'handoff') return;
@@ -257,19 +266,12 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
     if (phase !== 'lift') return undefined;
 
     const doneAt = window.setTimeout(() => {
-      // Unmount flying K while the real badge is still hidden, then reveal it
-      // on the next frame with no opacity tween (avoids a double-K flicker).
+      // Unmount flying K while the real badge is still hidden; the done-phase
+      // layout effect reveals the nav K and clears the boot classes.
       setPhase('done');
-      window.requestAnimationFrame(() => {
-        document.documentElement.classList.remove(
-          'trail-intro-lock',
-          'trail-intro-booting',
-        );
-        onComplete?.();
-      });
     }, LIFT_MS);
     return () => window.clearTimeout(doneAt);
-  }, [phase, onComplete]);
+  }, [phase]);
 
   useEffect(
     () => () => {

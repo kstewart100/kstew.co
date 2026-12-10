@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { PageMeta } from './components/PageMeta';
 import {
@@ -37,6 +37,19 @@ function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+/** Homepage FirstLoadIntro owns the boot veil; clear it on every other route. */
+function ClearIntroBootOffHome() {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    if (pathname === '/') return;
+    document.documentElement.classList.remove(
+      'trail-intro-lock',
+      'trail-intro-booting',
+    );
   }, [pathname]);
   return null;
 }
@@ -93,6 +106,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <ClearIntroBootOffHome />
       <RoutePreviewMeta />
       <Analytics />
       <PageTransition>
