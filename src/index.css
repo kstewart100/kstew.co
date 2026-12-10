@@ -330,6 +330,21 @@ body {
   margin-left: calc(-0.059 * var(--hero-display-size) + 5px);
 }
 
+/*
+ * Footer stack — same optical hang as hero type so “Let’s talk.” shares the
+ * hero’s left edge (not just the rail padding box).
+ */
+.home-trail__footer-content {
+  --hero-display-size: clamp(4.75rem, 11.5vw, 9.25rem);
+  margin-left: calc(-0.059 * var(--hero-display-size) + 5px);
+}
+
+@media (min-width: 768px) {
+  .home-trail__footer-content {
+    --hero-display-size: clamp(6.5rem, 10.5vw, 11rem);
+  }
+}
+
 .home-trail__hero-headline {
   font-weight: 900;
   font-size: var(--hero-display-size);
@@ -921,11 +936,17 @@ html.pt-animating {
   overflow-x: hidden;
 }
 
-/* First-load trail intro — freeze scroll while the overlay plays */
+/* First-load trail intro — mirrored in index.html <style> for first paint.
+   Keep these in sync; the HTML copy wins before the bundle loads. */
 html.trail-intro-lock,
 html.trail-intro-lock body {
   overflow: hidden;
   overscroll-behavior: none;
+}
+
+html.trail-intro-lock [data-intro-k-target] {
+  opacity: 0;
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

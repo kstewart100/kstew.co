@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  animate,
   motion,
   useMotionValue,
-  useReducedMotion,
   useTransform,
 } from 'framer-motion';
 
@@ -29,10 +27,8 @@ const CARD_W = 675;
 const CARD_H = 375;
 const CORNER_R = 21;
 const BORDER = 4;
-const IMPACT_BAND = 0.1;
 
 const { left: BORDER_LEFT, right: BORDER_RIGHT } = cardBorderHalves();
-const BORDER_SEGMENTS = borderHalfSegments();
 
 const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
 /** Snap lift + eased shadow (matches TrailCard; no transform transition). */
@@ -42,12 +38,10 @@ const ELEV_SHADOW_HOVER =
 const BASE =
   'flex h-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[6cqi]';
 
-const WAKE_EASE = [0.23, 1, 0.32, 1] as const;
-
 /**
  * TrailCard-matched placard for “Keep exploring”.
- * Same cobalt → paper wake + outline draw as the homepage; hover/focus stands in
- * for the scroll tip so the interaction language stays consistent off the trail.
+ * Same cobalt → paper snap as the homepage; hover/focus stands in for the
+ * scroll tip so the interaction language stays consistent off the trail.
  */
 export function ExploreCard({
   logo,
@@ -57,7 +51,6 @@ export function ExploreCard({
   section = 'work',
   className = '',
 }: ExploreCardProps) {
-  const reduceMotion = useReducedMotion();
   const [active, setActive] = useState(false);
   const [fineHover, setFineHover] = useState(() =>
     typeof window !== 'undefined'
@@ -79,18 +72,13 @@ export function ExploreCard({
       fill.set(1);
       return;
     }
-    const controls = animate(fill, active ? 1 : 0, {
-      duration: reduceMotion ? 0 : active ? 0.55 : 0.4,
-      ease: WAKE_EASE,
-    });
-    return () => controls.stop();
-  }, [active, fineHover, fill, reduceMotion]);
+    fill.set(active ? 1 : 0);
+  }, [active, fineHover, fill]);
 
-  const clipPath = useTransform(fill, (f) => {
-    const v = splashFill(f);
-    return `inset(0 0 ${(1 - v) * 100}% 0)`;
-  });
-  const strokeOffset = useTransform(fill, (f) => 1 - borderProgressForFill(f));
+  const clipPath = useTransform(fill, (f) =>
+    f > 0 ? 'inset(0 0 0% 0)' : 'inset(0 0 100% 0)',
+  );
+  const strokeOffset = useTransform(fill, (f) => (f > 0 ? 0 : 1));
 
   const shellClass = `[container-type:inline-size] group relative block aspect-[675/375] w-full rounded-[3.11cqi] ${ELEV_SHADOW} ${ELEV_SHADOW_HOVER} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper ${className}`.trim();
 
@@ -304,49 +292,3 @@ function cardBorderHalves(): { left: string; right: string } {
   return { left, right };
 }
 
-function borderHalfSegments() {
-  const { r, L, T, B, midX } = borderGeom();
-  const top = midX - (L + r);
-  const corner = (Math.PI / 2) * r;
-  const side = B - T - 2 * r;
-  const bottom = midX - (L + r);
-  return {
-    top,
-    corner,
-    side,
-    bottom,
-    total: top + corner + side + corner + bottom,
-    T,
-    B,
-    r,
-  };
-}
-
-function splashFill(f: number): number {
-  if (f <= 0) return 0;
-  if (f >= IMPACT_BAND) return 1;
-  return 1 - Math.pow(1 - f / IMPACT_BAND, 3);
-}
-
-function borderProgressForFill(f: number): number {
-  const { top, corner, side, bottom, total, T, B, r } = BORDER_SEGMENTS;
-  if (f <= 0) return 0;
-
-  const atSide = top + corner;
-  const sideTop = T + r;
-  const sideBot = B - r;
-  const v = splashFill(f);
-  if (v >= 1) return 1;
-
-  const fillY = v * CARD_H;
-
-  if (fillY <= sideTop) {
-    const t = Math.min(Math.max(fillY / sideTop, 0), 1);
-    return (atSide * Math.pow(t, 0.25)) / total;
-  }
-  if (fillY < sideBot) {
-    return (atSide + (fillY - sideTop)) / total;
-  }
-  const t = Math.min(Math.max((fillY - sideBot) / (CARD_H - sideBot), 0), 1);
-  return (atSide + side + (corner + bottom) * t) / total;
-}
