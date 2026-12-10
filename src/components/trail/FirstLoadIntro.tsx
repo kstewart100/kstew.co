@@ -13,8 +13,11 @@ const INTRO_BADGE_CLASS = 'h-40 w-40 md:h-[11rem] md:w-[11rem]';
  */
 /** Short beat with the coin on screen before the tip pulse starts. */
 const PULSE_AT_S = 0.35;
-/** Matches Trail.tsx tip pulse. */
+/** Matches Trail.tsx tip pulse (desktop). */
 const PULSE_MS = 1400;
+/** Mobile pulse — shorter so the first-load beat doesn’t feel like a wait. */
+const MOBILE_PULSE_AT_S = 0.12;
+const MOBILE_PULSE_MS = 720;
 const PULSE_SCALE = 1.75;
 const PULSE_EASE = [0.23, 1, 0.32, 1] as const;
 /** Cobalt flood after one full tip-pulse cycle (desktop only). */
@@ -22,11 +25,15 @@ const WASH_AT_S = PULSE_AT_S + PULSE_MS / 1000 + 0.15;
 const WASH_MS = 920;
 /** Hold the full cobalt field, then start the header handoff (desktop). */
 const INTRO_MS = Math.round((WASH_AT_S + WASH_MS / 1000 + 0.85) * 1000);
-/** Mobile: one pulse cycle + short hold, then curtain lift. */
-const MOBILE_INTRO_MS = Math.round((PULSE_AT_S + PULSE_MS / 1000 + 0.35) * 1000);
+/** Mobile: snappy pulse + brief hold, then curtain (~1.0s before lift). */
+const MOBILE_INTRO_MS = Math.round(
+  (MOBILE_PULSE_AT_S + MOBILE_PULSE_MS / 1000 + 0.18) * 1000,
+);
 /** K flies to the header badge (ring fades), then the cobalt curtain lifts. */
 const HAND_MS = 1100;
 const LIFT_MS = 1200;
+/** Mobile curtain — quicker reveal once the pulse lands. */
+const MOBILE_LIFT_MS = 720;
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 const EASE_WASH = [0.22, 1, 0.36, 1] as const;
 
@@ -95,8 +102,10 @@ function setMobileIntroClass(on: boolean) {
   document.documentElement.classList.toggle('trail-intro-mobile', on);
 }
 
-function IntroK({ hide = false }: { hide?: boolean }) {
+function IntroK({ hide = false, mobile = false }: { hide?: boolean; mobile?: boolean }) {
   const reduceMotion = prefersReducedMotion();
+  const pulseDelay = mobile ? MOBILE_PULSE_AT_S : PULSE_AT_S;
+  const pulseMs = mobile ? MOBILE_PULSE_MS : PULSE_MS;
 
   return (
     <div
@@ -104,7 +113,7 @@ function IntroK({ hide = false }: { hide?: boolean }) {
       style={{ visibility: hide ? 'hidden' : 'visible' }}
     >
       <div data-intro-k-coin="" className="relative">
-        {/* Same pulse as the trail tip — cobalt disk scales out and fades. */}
+        {/* Tip-pulse language — cobalt disk scales out and fades. */}
         {!reduceMotion && !hide ? (
           <motion.div
             aria-hidden="true"
@@ -112,11 +121,11 @@ function IntroK({ hide = false }: { hide?: boolean }) {
             initial={{ scale: 1, opacity: 0 }}
             animate={{ scale: [1, PULSE_SCALE], opacity: [0.9, 0] }}
             transition={{
-              delay: PULSE_AT_S,
-              duration: PULSE_MS / 1000,
+              delay: pulseDelay,
+              duration: pulseMs / 1000,
               ease: PULSE_EASE,
               // Mobile: one beat then curtain. Desktop: keep pulsing under the wash.
-              repeat: isMobileIntro() ? 0 : Infinity,
+              repeat: mobile ? 0 : Infinity,
               repeatDelay: 0,
             }}
           />
@@ -286,12 +295,13 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
   useEffect(() => {
     if (phase !== 'lift') return undefined;
 
+    const liftMs = mobile ? MOBILE_LIFT_MS : LIFT_MS;
     const doneAt = window.setTimeout(() => {
       // Unmount overlay; the done-phase layout effect reveals the nav K / clears boot.
       setPhase('done');
-    }, LIFT_MS);
+    }, liftMs);
     return () => window.clearTimeout(doneAt);
-  }, [phase]);
+  }, [phase, mobile]);
 
   useEffect(
     () => () => {
@@ -313,6 +323,7 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
   const handingOff = !mobile && (phase === 'handoff' || phase === 'lift');
   const lifting = phase === 'lift';
   const flying = Boolean(handingOff && flyFrom && flyTo);
+  const liftMs = mobile ? MOBILE_LIFT_MS : LIFT_MS;
   const liftY =
     typeof window !== 'undefined' ? -Math.round(window.innerHeight * 1.12) : '-112vh';
 
@@ -329,7 +340,7 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
           initial={false}
           animate={{ y: lifting ? liftY : 0 }}
           transition={{
-            duration: LIFT_MS / 1000,
+            duration: liftMs / 1000,
             ease: EASE_OUT,
           }}
         >
@@ -352,7 +363,7 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
           {/* Stage sized for the coin + tip-pulse expand (1.75×). */}
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="relative h-[17.5rem] w-[17.5rem] md:h-[19.25rem] md:w-[19.25rem]">
-              <IntroK hide={flying} />
+              <IntroK hide={flying} mobile={mobile} />
             </div>
           </div>
         </motion.div>
