@@ -141,9 +141,14 @@ type DebugPathReadout = {
 };
 
 /** Advance a monotonic seek key: full credit for downward Y, partial for snake arc. */
-function advanceSeekKey(key: number, dy: number, ds: number) {
+function advanceSeekKey(
+  key: number,
+  dy: number,
+  ds: number,
+  snakeWeight = SNAKE_KEY_WEIGHT,
+) {
   const down = Math.max(dy, 0);
-  return key + down + SNAKE_KEY_WEIGHT * Math.max(0, ds - down);
+  return key + down + snakeWeight * Math.max(0, ds - down);
 }
 
 function useIsDesktop() {
@@ -355,7 +360,8 @@ function buildMobileTrailPath(
     }
 
     const span = Math.max(total - joinLen, 1);
-    const step = Math.max(span / 700, 2);
+    // Dense enough that truncated reveal doesn't read as large chord chunks.
+    const step = Math.max(span / 1600, 1.25);
     for (let dist = joinLen; dist <= total; dist += step) {
       const p = pathEl.getPointAtLength(dist);
       raw.push({ x: p.x, y: p.y });
@@ -647,7 +653,10 @@ export function Trail({ edges }: { edges: Edges }) {
       pathLen.current = total;
       setLen(total);
 
-      const step = Math.max(total / 400, 2);
+      const step = Math.max(total / 1400, 1.5);
+      // Lighter snake weight than desktop — keeps tip nearer mid while still
+      // crediting sideways arc so reveal doesn't dump fold chunks.
+      const mobileSnake = 0.28;
       const pts: Sample[] = [];
       for (let dist = 0; dist <= total; dist += step) {
         const p = path.getPointAtLength(dist);
@@ -659,7 +668,12 @@ export function Trail({ edges }: { edges: Edges }) {
             len: dist,
             x: p.x,
             y: p.y,
-            key: advanceSeekKey(prev.key, p.y - prev.y, dist - prev.len),
+            key: advanceSeekKey(
+              prev.key,
+              p.y - prev.y,
+              dist - prev.len,
+              mobileSnake,
+            ),
             maxY: Math.max(prev.maxY, p.y),
           });
         }
@@ -672,7 +686,12 @@ export function Trail({ edges }: { edges: Edges }) {
           x: end.x,
           y: end.y,
           key: prev
-            ? advanceSeekKey(prev.key, end.y - prev.y, total - prev.len)
+            ? advanceSeekKey(
+                prev.key,
+                end.y - prev.y,
+                total - prev.len,
+                mobileSnake,
+              )
             : 0,
           maxY: prev ? Math.max(prev.maxY, end.y) : end.y,
         });
@@ -903,66 +922,39 @@ export function Trail({ edges }: { edges: Edges }) {
       seekY = first.y + introT * (midSeekY - first.y);
     }
 
-    // Desktop: map Y through the monotonic seek key so sideways/uphill snakes
-    // consume scroll. Mobile: seek by path Y directly — key overshoot parks the
-    // tip below mid and feels laggy.
+    // Map viewport Y through the monotonic seek key so sideways/uphill snakes
+    // consume scroll gradually. Raw Y-crossing jumps across path folds and dumps
+    // large spine chunks in one frame (especially once reveal is truncation-based).
+    const ySpan = last.y - first.y || 1;
+    const yT = clamp01((seekY - first.y) / ySpan);
+    const targetKey = first.key + yT * (last.key - first.key);
+
     let best = first;
-    if (!isDesktop) {
-      if (seekY <= first.y) {
-        best = first;
-      } else if (seekY >= last.y) {
-        best = last;
-      } else {
-        for (let i = 1; i < pts.length; i++) {
-          if (pts[i].y >= seekY) {
-            const a = pts[i - 1];
-            const b = pts[i];
-            const t = (seekY - a.y) / (b.y - a.y || 1);
-            const clamped = clamp01(t);
-            const y = a.y + clamped * (b.y - a.y);
-            best = {
-              len: a.len + clamped * (b.len - a.len),
-              x: a.x + clamped * (b.x - a.x),
-              y,
-              key: a.key + clamped * (b.key - a.key),
-              maxY: Math.max(a.maxY, y),
-            };
-            break;
-          }
-          best = pts[i];
-        }
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i].key >= targetKey) {
+        const a = pts[i - 1];
+        const b = pts[i];
+        const t = (targetKey - a.key) / (b.key - a.key || 1);
+        const clamped = clamp01(t);
+        const y = a.y + clamped * (b.y - a.y);
+        best = {
+          len: a.len + clamped * (b.len - a.len),
+          x: a.x + clamped * (b.x - a.x),
+          y,
+          key: targetKey,
+          // Farthest-down Y along the path so far (a.maxY covers [0..a]; include this segment).
+          maxY: Math.max(a.maxY, y),
+        };
+        break;
       }
-    } else {
-      const ySpan = last.y - first.y || 1;
-      const yT = clamp01((seekY - first.y) / ySpan);
-      const targetKey = first.key + yT * (last.key - first.key);
-
-      for (let i = 1; i < pts.length; i++) {
-        if (pts[i].key >= targetKey) {
-          const a = pts[i - 1];
-          const b = pts[i];
-          const t = (targetKey - a.key) / (b.key - a.key || 1);
-          const clamped = clamp01(t);
-          const y = a.y + clamped * (b.y - a.y);
-          best = {
-            len: a.len + clamped * (b.len - a.len),
-            x: a.x + clamped * (b.x - a.x),
-            y,
-            key: targetKey,
-            // Farthest-down Y along the path so far (a.maxY covers [0..a]; include this segment).
-            maxY: Math.max(a.maxY, y),
-          };
-          break;
-        }
-        best = pts[i];
-      }
-
-      if (targetKey <= first.key) best = first;
-      if (targetKey >= last.key) best = last;
+      best = pts[i];
     }
 
+    if (targetKey <= first.key) best = first;
+    if (targetKey >= last.key) best = last;
+
     const total = pathLen.current;
-    // Tip center = geometric dash end; pull back half stroke so round-cap paint
+    // Tip center = geometric path end; pull back half stroke so round-cap paint
     // lands on the tip (linecap otherwise sticks ~3px past the point).
     const drawLen =
       total > 0 ? Math.max(0, Math.min(best.len - HIKE_STROKE / 2, total)) : 0;
