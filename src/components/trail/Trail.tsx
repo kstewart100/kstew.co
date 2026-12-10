@@ -804,9 +804,25 @@ export function Trail({ edges }: { edges: Edges }) {
     const midAtTop = height * 0.5 - (crNow.top - top + scrollTop);
     // Start on the Get out. period; catch up to mid-tracking over the intro scroll gap.
     const firstLocalY = (first.y - pathY0) * scale;
-    const introPx = Math.max(midAtTop - firstLocalY, 1);
-    const introT = clamp01(scrollTop / introPx);
-    const seekY = first.y + introT * (midSeekY - first.y);
+    // When the period sits below viewport mid (common on mobile), midAtTop < firstLocalY
+    // and the old introPx clamped to 1 — tip stayed stuck until mid scrolled down to the
+    // period. Walk the path with scroll until the period reaches mid, then track mid
+    // without retracting past the intro endpoint (mid lags the scroll-walk by ~periodBelowMidPx).
+    const periodBelowMidPx = firstLocalY - midAtTop;
+    let seekY: number;
+    if (periodBelowMidPx > 0) {
+      const introPx = Math.max(periodBelowMidPx, 1);
+      const scrollSeekY = first.y + scrollTop / scale;
+      const introEndY = first.y + introPx / scale;
+      seekY =
+        scrollTop < introPx
+          ? scrollSeekY
+          : Math.max(midSeekY, introEndY);
+    } else {
+      const introPx = Math.max(midAtTop - firstLocalY, 1);
+      const introT = clamp01(scrollTop / introPx);
+      seekY = first.y + introT * (midSeekY - first.y);
+    }
 
     // Map viewport Y through the path's Y span onto the monotonic seek key so
     // sideways / uphill snakes consume scroll instead of teleporting the marker.
