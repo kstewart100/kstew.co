@@ -6,13 +6,7 @@ import {
   IconShoe,
   type Icon,
 } from '@tabler/icons-react';
-import {
-  AnimatePresence,
-  motion,
-  useMotionValue,
-  useTransform,
-  animate,
-} from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 
 import { tripIconSrc, type TripIconName } from './trips';
 
@@ -26,7 +20,8 @@ type ChipTone = 'cobalt' | 'paper' | 'lime' | 'ink' | 'mist' | 'navy';
 
 type ChipDef =
   | { kind: 'trip'; name: TripIconName; tone: ChipTone; rotate: number }
-  | { kind: 'tabler'; Icon: Icon; tone: ChipTone; rotate: number };
+  | { kind: 'tabler'; Icon: Icon; tone: ChipTone; rotate: number }
+  | { kind: 'logo'; tone: ChipTone; rotate: number };
 
 const TONE_CLASS: Record<ChipTone, string> = {
   cobalt: 'bg-cobalt text-paper shadow-[0_8px_16px_rgba(19,27,61,0.18)]',
@@ -53,6 +48,7 @@ const REST: Array<{ x: number; y: number; z: number }> = [
   { x: 1.9, y: 0.6, z: 9 },
   { x: -0.5, y: 0.3, z: 10 },
   { x: 0.6, y: -0.4, z: 11 },
+  { x: 0, y: 0, z: 12 },
 ];
 
 const CHIPS: ChipDef[] = [
@@ -67,6 +63,8 @@ const CHIPS: ChipDef[] = [
   { kind: 'trip', name: 'hut', tone: 'paper', rotate: 20 },
   { kind: 'trip', name: 'waves', tone: 'ink', rotate: -7 },
   { kind: 'trip', name: 'trail-sign', tone: 'cobalt', rotate: 11 },
+  /** Lands last — top of the pog stack. */
+  { kind: 'logo', tone: 'paper', rotate: 4 },
 ];
 
 function prefersReducedMotion() {
@@ -107,6 +105,29 @@ function markIntroSeen() {
 }
 
 function ChipGlyph({ chip }: { chip: ChipDef }) {
+  if (chip.kind === 'logo') {
+    // Same K mark as TrailKBadge — cropped tighter + larger so it fills the pog.
+    return (
+      <svg
+        viewBox="12 8 18 24"
+        className="h-[3.35rem] w-[3.35rem] md:h-[3.75rem] md:w-[3.75rem]"
+        aria-hidden="true"
+      >
+        <g
+          stroke="currentColor"
+          strokeWidth="2.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        >
+          <path d="M15.8 10.8v18.3" />
+          <path d="M26.3 13.6l-10.5 8.7" />
+          <path d="M17.3 21l8.5 7.8" />
+        </g>
+      </svg>
+    );
+  }
+
   if (chip.kind === 'tabler') {
     const Icon = chip.Icon;
     return <Icon size={32} stroke={1.75} aria-hidden="true" className="md:h-9 md:w-9" />;
@@ -181,40 +202,13 @@ function IntroChip({
   );
 }
 
-function ProgressMark({ active }: { active: boolean }) {
-  const progress = useMotionValue(0);
-  const display = useTransform(progress, (v) => String(Math.round(v)));
-
-  useEffect(() => {
-    if (!active) return undefined;
-    const controls = animate(progress, 100, {
-      duration: INTRO_MS / 1000,
-      ease: [0.4, 0, 0.2, 1],
-    });
-    return () => controls.stop();
-  }, [active, progress]);
-
-  return (
-    <motion.div
-      className="pointer-events-none absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-[max(1.5rem,env(safe-area-inset-right))] select-none font-heading text-[clamp(4.5rem,14vw,9rem)] font-black leading-none tracking-[-0.06em] text-ink/[0.12] tabular-nums"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.9, delay: 0.3, ease: EASE_OUT }}
-      aria-hidden="true"
-    >
-      <motion.span>{display}</motion.span>
-    </motion.div>
-  );
-}
-
 type FirstLoadIntroProps = {
   onComplete?: () => void;
 };
 
 /**
  * First-visit homepage intro — paper stage, trail icons slamming into a
- * pog stack, progress mark in the corner. Skip with reduced motion; force
- * replay with `?intro=1`.
+ * pog stack. Skip with reduced motion; force replay with `?intro=1`.
  */
 export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
   const [phase, setPhase] = useState<'idle' | 'play' | 'exit' | 'done'>(() =>
@@ -293,8 +287,6 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
               ))}
             </div>
           </div>
-
-          <ProgressMark active={phase === 'play'} />
 
           <span className="sr-only">Loading portfolio</span>
         </motion.div>

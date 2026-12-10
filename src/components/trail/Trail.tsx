@@ -265,15 +265,31 @@ function leadInPath(from: Pt, via?: Pt | null): string {
   return catmullToPath(alignLeadInToLake(pts), LAKE_JOIN_TANGENT);
 }
 
+/** Sample a cubic Bézier into polyline points. */
+function sampleCubic(p0: Pt, p1: Pt, p2: Pt, p3: Pt, steps = 28): Pt[] {
+  const pts: Pt[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const u = 1 - t;
+    pts.push({
+      x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+      y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+    });
+  }
+  return pts;
+}
+
 /**
  * Mobile spine: desktop GPS from the lake join → Sandfly, fitted into the
- * period→footer column. Same hike shape as desktop (no topo lock, no invented S).
+ * period→footer column. Intro drops from the period and swerves into the first card.
  */
 function buildMobileTrailPath(
   pathEl: SVGPathElement,
   from: Pt,
   to: Pt,
   width: number,
+  firstCardTop: number | null,
+  bendY: number | null,
 ): string {
   pathEl.setAttribute('d', HIKE_FULL_PATH_D);
   const total = pathEl.getTotalLength();
@@ -329,30 +345,66 @@ function buildMobileTrailPath(
   const sx = drawnW / srcW;
   const sy = destH / srcH;
   const ox = left + (destW - drawnW) / 2;
+  const clampX = (x: number) => Math.min(right, Math.max(left, x));
 
-  let hike = raw.map((p) => ({
-    x: ox + (p.x - minX) * sx,
+  // Keep the GPS in the padded column — do NOT slide it under the period.
+  // The intro cubic reaches from the period into the hike at the first card.
+  const hike = raw.map((p) => ({
+    x: clampX(ox + (p.x - minX) * sx),
     y: from.y + (p.y - minY) * sy,
   }));
 
-  // Nudge toward the period X as far as the side pads allow.
-  const dxIdeal = from.x - hike[0].x;
-  let mnx = Infinity;
-  let mxx = -Infinity;
-  for (const p of hike) {
-    const x = p.x + dxIdeal;
-    if (x < mnx) mnx = x;
-    if (x > mxx) mxx = x;
+  // Join the GPS spine inside the first card so the swerve has room to descend.
+  const cardY =
+    firstCardTop != null && firstCardTop > from.y + 24
+      ? firstCardTop + 96
+      : from.y + Math.max((to.y - from.y) * 0.1, 120);
+  let joinIdx = 0;
+  for (let i = 0; i < hike.length; i++) {
+    joinIdx = i;
+    if (hike[i].y >= cardY) break;
   }
-  let dx = dxIdeal;
-  if (mnx < left) dx += left - mnx;
-  if (mxx + (dx - dxIdeal) > right) dx -= mxx + (dx - dxIdeal) - right;
-  hike = hike.map((p) => ({ x: p.x + dx, y: p.y }));
+  const join = hike[joinIdx];
+  const lateral = join.x - from.x;
+  // Hold near the period X through the hero; start the bend at the paper edge so the
+  // swerve reads in the gap and down into the card (not as a flat hook on the top edge).
+  const paperTop = -28;
+  const bendAt = Math.min(
+    join.y - 72,
+    Math.max(paperTop, bendY != null ? Math.max(bendY, paperTop) : paperTop),
+  );
+  const bendPt = {
+    x: clampX(from.x + lateral * 0.04),
+    y: bendAt,
+  };
+  // 1) Drop from the period — mostly vertical until just above the paper gap.
+  const drop = sampleCubic(
+    from,
+    { x: clampX(from.x), y: from.y + (bendAt - from.y) * 0.45 },
+    { x: clampX(from.x + lateral * 0.02), y: bendAt - 8 },
+    bendPt,
+    24,
+  );
+  // 2) Keep dropping, then swerve late so the bend reads as it hits the card.
+  const hook = Math.min(Math.max(Math.abs(lateral) * 0.28, 28), 56);
+  const swerve = sampleCubic(
+    bendPt,
+    {
+      x: clampX(bendPt.x + lateral * 0.06),
+      y: bendAt + (join.y - bendAt) * 0.55,
+    },
+    {
+      x: clampX(join.x - Math.sign(lateral || -1) * hook * 0.35),
+      y: join.y - (join.y - bendAt) * 0.06,
+    },
+    join,
+    28,
+  );
+  const lead = [...drop, ...swerve.slice(1)];
 
-  const clampX = (x: number) => Math.min(right, Math.max(left, x));
-  const mapped: Pt[] = [from];
-  for (const p of hike) {
-    mapped.push({ x: clampX(p.x), y: p.y });
+  const mapped: Pt[] = [...lead];
+  for (let i = joinIdx + 1; i < hike.length; i++) {
+    mapped.push(hike[i]);
   }
 
   // Tiny footer park if the scaled finish isn’t already on the edge stroke.
@@ -361,7 +413,7 @@ function buildMobileTrailPath(
     mapped.push({ x: clampX(last.x), y: to.y });
   }
 
-  // Polyline keeps the GPS kinks — Catmull would polish them into another “perfect” S.
+  // Polyline keeps the GPS kinks after the lead-in.
   const parts = [`M${mapped[0].x.toFixed(2)} ${mapped[0].y.toFixed(2)}`];
   for (let i = 1; i < mapped.length; i++) {
     parts.push(`L${mapped[i].x.toFixed(2)} ${mapped[i].y.toFixed(2)}`);
@@ -504,7 +556,15 @@ export function Trail({ edges }: { edges: Edges }) {
           : cr.height + 48,
       };
 
-      const d = buildMobileTrailPath(path, from, to, width);
+      const firstCard = cardEls.current[0];
+      const firstCardTop = firstCard
+        ? firstCard.getBoundingClientRect().top - cr.top
+        : null;
+      const bendEl = edges.bendRef.current;
+      const bendY = bendEl
+        ? bendEl.getBoundingClientRect().bottom - cr.top + 12
+        : null;
+      const d = buildMobileTrailPath(path, from, to, width, firstCardTop, bendY);
       setPathD(d);
       path.setAttribute('d', d);
       const total = path.getTotalLength();
