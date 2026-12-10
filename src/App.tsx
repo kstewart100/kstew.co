@@ -16,6 +16,7 @@ import { ExpertScheduling } from './pages/ExpertScheduling';
 import { ConversionGoalUpdates } from './pages/ConversionGoalUpdates';
 import { FlexibleLiftConfidence } from './pages/FlexibleLiftConfidence';
 import { MeasurementSetup } from './pages/MeasurementSetup';
+import { ToolsAndExperiments } from './pages/ToolsAndExperiments';
 import { NotFound } from './pages/NotFound';
 import { Analytics } from './components/Analytics';
 import { PageTransition } from './components/PageTransition';
@@ -31,6 +32,7 @@ const CASE_STUDY_PAGES: Record<string, React.ReactElement> = {
     <FlexibleLiftConfidence />
   ),
   'clearing-the-last-step-before-tax-experts-get-hired': <ExpertScheduling />,
+  'exploring-whats-next-with-tools-and-experiments': <ToolsAndExperiments />,
 };
 
 function ScrollToTop() {

@@ -556,7 +556,15 @@ export function FirstLoadIntro({
                 <IntroK hide={flying} mobile={mobile} />
               </div>
               {fullIntro ? (
-                <div className="mt-6 w-full shrink-0">
+                <motion.div
+                  className="mt-6 w-full shrink-0"
+                  initial={false}
+                  animate={{ opacity: handingOff || lifting ? 0 : 1 }}
+                  transition={{
+                    duration: (mobile ? 320 : HAND_MS) / 1000,
+                    ease: EASE_OUT,
+                  }}
+                >
                   {phase === 'play' || phase === 'lift' || phase === 'handoff' ? (
                     <IntroTypeLine
                       active={phase === 'play' && !typed}
@@ -569,7 +577,7 @@ export function FirstLoadIntro({
                       aria-hidden="true"
                     />
                   )}
-                </div>
+                </motion.div>
               ) : null}
             </div>
           </div>

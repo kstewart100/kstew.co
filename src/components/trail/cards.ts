@@ -111,7 +111,7 @@ export const TRAIL_CARDS: TrailCardData[] = [
     logo: 'side',
     title: "Exploring what's next with new tools and experiments",
     linkLabel: 'See all projects',
-    href: 'https://prspct.netlify.app/',
+    href: '/exploring-whats-next-with-tools-and-experiments',
     // Nudged right so the card clears the fixed left scrollspy.
     left: 280,
     top: 2932.08,
