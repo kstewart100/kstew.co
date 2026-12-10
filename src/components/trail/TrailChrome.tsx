@@ -220,7 +220,7 @@ export const TrailFooter = React.forwardRef<HTMLElement, TrailFooterProps>(
             <div className="flex max-w-[576px] flex-col items-start gap-4">
               <div className="flex items-center gap-4">
                 <img
-                  src="/images/k-badge-reversed.svg"
+                  src="/images/k-badge.svg"
                   alt=""
                   width={40}
                   height={40}

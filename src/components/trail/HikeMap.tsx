@@ -492,13 +492,13 @@ export function HikeMap() {
                   left: -MARKER_SIZE / 2,
                   top: -MARKER_SIZE / 2,
                 }}
-                initial={{ scale: 1, opacity: 0.9 }}
-                animate={{ scale: 1.75, opacity: 0 }}
+                initial={{ scale: 1, opacity: 0.32 }}
+                animate={{ scale: 1.28, opacity: 0 }}
                 transition={{
-                  duration: 1.4,
+                  duration: 1.6,
                   ease: [0.23, 1, 0.32, 1],
                   repeat: Infinity,
-                  repeatDelay: 0,
+                  repeatDelay: 0.2,
                 }}
               />
             )}

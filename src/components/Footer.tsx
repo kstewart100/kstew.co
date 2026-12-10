@@ -33,7 +33,7 @@ export function Footer() {
           className="inline-flex items-center mb-4 transition-opacity hover:opacity-80"
         >
           <img
-            src="/images/k-badge-reversed.svg"
+            src="/images/k-badge.svg"
             alt=""
             width={40}
             height={40}

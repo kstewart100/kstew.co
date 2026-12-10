@@ -8,36 +8,34 @@ const SESSION_KEY = 'kstew-trail-intro-seen';
 /** Same mark as the nav badge — just larger in the center. */
 const INTRO_BADGE_CLASS = 'h-40 w-40 md:h-[11rem] md:w-[11rem]';
 /**
- * Desktop: coin → tip pulse → cobalt wash → fly to header → curtain lift.
- * Mobile (max-width 767px): coin → tip pulse → curtain lift (no wash / fly).
+ * Desktop: coin → type line → settle → cobalt wash → fly to header → curtain lift.
+ * Mobile: coin → type line → settle → wait for load → curtain lifts up (no wash / fly).
  */
-/** Short beat with the coin on screen before the tip pulse starts. */
-const PULSE_AT_S = 0.35;
-/** Matches Trail.tsx tip pulse (desktop). */
-const PULSE_MS = 1400;
-/** Mobile pulse — shorter so the first-load beat doesn’t feel like a wait. */
-const MOBILE_PULSE_AT_S = 0.12;
-const MOBILE_PULSE_MS = 720;
-const PULSE_SCALE = 1.75;
-const PULSE_EASE = [0.23, 1, 0.32, 1] as const;
-/** Cobalt flood after one full tip-pulse cycle (desktop only). */
-const WASH_AT_S = PULSE_AT_S + PULSE_MS / 1000 + 0.15;
+/** Cobalt flood after the typed line settles (desktop only). */
 const WASH_MS = 920;
 /** Hold the full cobalt field, then start the header handoff (desktop). */
-const INTRO_MS = Math.round((WASH_AT_S + WASH_MS / 1000 + 0.85) * 1000);
-/** Mobile: snappy pulse + brief hold, then curtain (~1.0s before lift). */
-const MOBILE_INTRO_MS = Math.round(
-  (MOBILE_PULSE_AT_S + MOBILE_PULSE_MS / 1000 + 0.18) * 1000,
-);
+const WASH_HOLD_MS = 850;
 /** K flies to the header badge (ring fades), then the cobalt curtain lifts. */
 const HAND_MS = 1100;
 const LIFT_MS = 1200;
-/** Mobile curtain — quicker reveal once the pulse lands. */
-const MOBILE_LIFT_MS = 720;
+/** Mobile curtain — a touch longer so the rise reads soft, not abrupt. */
+const MOBILE_LIFT_MS = 1280;
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+/** Soft ease-in-out so the paper accelerates gently, then settles off-screen. */
+const EASE_MOBILE_LIFT = [0.45, 0.05, 0.2, 1] as const;
 const EASE_WASH = [0.22, 1, 0.36, 1] as const;
 
 const MOBILE_MQ = '(max-width: 767px)';
+const TYPE_LINE = 'Kyle Stewart Senior Content Designer';
+/** Brief beat on the coin before the first character. */
+const TYPE_AT_MS = 100;
+/** Per-character pace (~1.8s for the full line). */
+const TYPE_CHAR_MS = 50;
+/** Hold after the last glyph so the line can be read before wash / curtain. */
+const TYPE_SETTLE_MS = 1600;
+/** Locked type slot height — keeps the coin from bumping when the 2nd line appears. */
+const TYPE_SLOT_CLASS =
+  'h-[2.85rem] w-full max-w-[18rem] shrink-0 text-center font-heading text-[1.05rem] font-medium leading-[1.35] tracking-[-0.02em]';
 
 type IntroPhase = 'idle' | 'play' | 'handoff' | 'lift' | 'done';
 
@@ -79,6 +77,11 @@ function shouldPlayIntro(): boolean {
   }
 }
 
+/** True when the intro will type — parent should defer Trail mount until then. */
+export function shouldDeferTrailForIntro(): boolean {
+  return shouldPlayIntro();
+}
+
 function markIntroSeen() {
   try {
     sessionStorage.setItem(SESSION_KEY, '1');
@@ -104,30 +107,23 @@ function setMobileIntroClass(on: boolean) {
 
 function IntroK({ hide = false, mobile = false }: { hide?: boolean; mobile?: boolean }) {
   const reduceMotion = prefersReducedMotion();
-  const pulseDelay = mobile ? MOBILE_PULSE_AT_S : PULSE_AT_S;
-  const pulseMs = mobile ? MOBILE_PULSE_MS : PULSE_MS;
 
   return (
     <div
-      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+      className="relative"
       style={{ visibility: hide ? 'hidden' : 'visible' }}
     >
       <div data-intro-k-coin="" className="relative">
-        {/* Tip-pulse language — cobalt disk scales out and fades. */}
+        {/*
+          CSS pulse (not Framer): Trail mount after typing blocks the main thread
+          for ~3s and freezes JS-driven motion. Compositor CSS keeps the beat alive.
+        */}
         {!reduceMotion && !hide ? (
-          <motion.div
+          <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-[calc(8.325%-2px)] rounded-full bg-cobalt"
-            initial={{ scale: 1, opacity: 0 }}
-            animate={{ scale: [1, PULSE_SCALE], opacity: [0.9, 0] }}
-            transition={{
-              delay: pulseDelay,
-              duration: pulseMs / 1000,
-              ease: PULSE_EASE,
-              // Mobile: one beat then curtain. Desktop: keep pulsing under the wash.
-              repeat: mobile ? 0 : Infinity,
-              repeatDelay: 0,
-            }}
+            className={`trail-intro-coin-pulse ${
+              mobile ? 'trail-intro-coin-pulse--mobile' : 'trail-intro-coin-pulse--desktop'
+            }`}
           />
         ) : null}
         {/* Same SVG + proportions as the nav mark — only the box size differs. */}
@@ -136,6 +132,106 @@ function IntroK({ hide = false, mobile = false }: { hide?: boolean; mobile?: boo
         </div>
       </div>
     </div>
+  );
+}
+
+/** Types the title line under the intro coin (mobile + desktop). */
+function IntroTypeLine({
+  active,
+  onDone,
+  inverted = false,
+}: {
+  /** When false (finished / curtain lift), hold the full line — don’t restart. */
+  active: boolean;
+  onDone: () => void;
+  /** Desktop wash: paper type on cobalt so the line stays readable. */
+  inverted?: boolean;
+}) {
+  // ?intro=1 still typewrites even when OS Reduce Motion is on (QA override).
+  const reduceMotion = prefersReducedMotion() && !introQuery().force;
+  const [text, setText] = useState(() =>
+    reduceMotion || !active ? TYPE_LINE : '',
+  );
+  const doneRef = useRef(reduceMotion || !active);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+
+  useEffect(() => {
+    // Lift / hold: keep the full line visible; never restart a finished run.
+    if (!active || doneRef.current) {
+      setText(TYPE_LINE);
+      return undefined;
+    }
+
+    if (reduceMotion) {
+      doneRef.current = true;
+      setText(TYPE_LINE);
+      onDoneRef.current();
+      return undefined;
+    }
+
+    let i = 0;
+    let intervalId = 0;
+    let cancelled = false;
+    let typingOrigin = 0;
+    const finish = () => {
+      if (cancelled || doneRef.current) return;
+      doneRef.current = true;
+      setText(TYPE_LINE);
+      onDoneRef.current();
+    };
+
+    // Wall-clock catch-up: if a tick is delayed, advance to the intended glyph
+    // instead of dripping one char per late interval.
+    const startId = window.setTimeout(() => {
+      if (cancelled) return;
+      typingOrigin = performance.now();
+      i = 1;
+      setText(TYPE_LINE.slice(0, 1));
+      intervalId = window.setInterval(() => {
+        if (cancelled) return;
+        const now = performance.now();
+        const target = Math.min(
+          TYPE_LINE.length,
+          1 + Math.floor((now - typingOrigin) / TYPE_CHAR_MS),
+        );
+        if (target === i) return;
+        i = target;
+        if (i >= TYPE_LINE.length) {
+          window.clearInterval(intervalId);
+          finish();
+          return;
+        }
+        setText(TYPE_LINE.slice(0, i));
+      }, TYPE_CHAR_MS);
+    }, TYPE_AT_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(startId);
+      window.clearInterval(intervalId);
+    };
+  }, [active, reduceMotion]);
+
+  // Break after the name once we've typed into the title.
+  const name = 'Kyle Stewart';
+  const splitAt = text.startsWith(name) && text.length > name.length ? name.length : -1;
+  const first = splitAt >= 0 ? text.slice(0, splitAt) : text;
+  const second = splitAt >= 0 ? text.slice(splitAt).trimStart() : '';
+
+  return (
+    <p
+      className={`${TYPE_SLOT_CLASS} ${inverted ? 'text-paper' : 'text-cobalt'}`}
+      aria-hidden={text.length === 0}
+    >
+      <span className="font-bold">{first}</span>
+      {second ? (
+        <>
+          <br />
+          {second}
+        </>
+      ) : null}
+    </p>
   );
 }
 
@@ -188,33 +284,70 @@ function FlyingK({ from, to }: { from: FlyRect; to: FlyRect }) {
 
 type FirstLoadIntroProps = {
   onComplete?: () => void;
+  /**
+   * Mobile: parent mounts the heavy trail under the curtain after typing.
+   * Lift waits until this is true so Trail mount can’t starve the typewriter.
+   */
+  contentReady?: boolean;
+  /** Mobile: ask the parent to mount Trail once typing has finished (or skip-path). */
+  onRequestContent?: () => void;
 };
 
 /**
  * First-visit homepage intro.
- * Desktop: coin → tip pulse → cobalt wash → fly to header → curtain lift.
- * Mobile: coin → tip pulse → curtain lift (nav K already visible).
+ * Desktop: coin → type title → settle → cobalt wash → fly to header → curtain lift.
+ * Mobile: coin → type title → mount trail under curtain → curtain lifts up.
  * Skip with reduced motion; force with `?intro=1` (overrides Reduce Motion).
- * Note: `?hold=1` freezes before handoff / lift (after pulse on mobile).
+ * Note: `?hold=1` freezes after the typed line (before wash / curtain lift).
  *
  * index.html always shows a paper+K boot veil on `/` so slow phones never paint
  * the trail piece-by-piece under an empty root. This component clears that veil.
  */
-export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
+export function FirstLoadIntro({
+  onComplete,
+  contentReady = true,
+  onRequestContent,
+}: FirstLoadIntroProps) {
   const [mobile] = useState(() => isMobileIntro());
+  const [fullIntro] = useState(() => shouldPlayIntro());
   const [phase, setPhase] = useState<IntroPhase>(() => {
-    const play = shouldPlayIntro();
-    // Sync lock with the boot script; leave trail-intro-booting up until painted.
-    if (play) {
+    // Mobile always runs a curtain (full intro or short reveal) so the boot
+    // veil never pops off. Desktop skip clears immediately.
+    let initial: IntroPhase = 'done';
+    if (fullIntro) {
       document.documentElement.classList.add('trail-intro-lock');
+      document.documentElement.classList.add('trail-intro-has-type');
       if (isMobileIntro()) setMobileIntroClass(true);
+      initial = 'play';
+    } else if (isMobileIntro()) {
+      document.documentElement.classList.add('trail-intro-lock');
+      setMobileIntroClass(true);
+      initial = 'play';
     }
-    return play ? 'play' : 'done';
+    return initial;
   });
   const [flyFrom, setFlyFrom] = useState<FlyRect | null>(null);
   const [flyTo, setFlyTo] = useState<FlyRect | null>(null);
+  /** Skip-path / reduced-motion: no typewriter wait. ?intro=1 still types. */
+  const [typed, setTyped] = useState(() => {
+    if (!fullIntro) return true;
+    if (introQuery().force) return false;
+    return prefersReducedMotion();
+  });
+  /** Desktop: cobalt wash starts after type settle. */
+  const [washOn, setWashOn] = useState(false);
   /** Survives Strict Mode effect remounts so we only schedule the next beat once. */
   const handoffTimerRef = useRef<number | null>(null);
+  const washArmedRef = useRef(false);
+  const mobileLiftArmedRef = useRef(false);
+  const contentRequestedRef = useRef(false);
+  /** When typing finished — settle hold is measured from this. */
+  const typedAtRef = useRef<number | null>(null);
+
+  const onTyped = React.useCallback(() => {
+    typedAtRef.current = Date.now();
+    setTyped(true);
+  }, []);
 
   useLayoutEffect(() => {
     if (phase === 'done' || phase === 'idle') {
@@ -226,6 +359,7 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
             'trail-intro-lock',
             'trail-intro-booting',
             'trail-intro-mobile',
+            'trail-intro-has-type',
           );
           onComplete?.();
         });
@@ -237,29 +371,72 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
     }
 
     document.documentElement.classList.add('trail-intro-lock');
+    if (fullIntro) {
+      document.documentElement.classList.add('trail-intro-has-type');
+    }
     setMobileIntroClass(mobile);
     // Wait one frame so the intro overlay is painted, then drop the boot veil.
     const bootClear = window.requestAnimationFrame(() => {
       document.documentElement.classList.remove('trail-intro-booting');
     });
 
-    // `?hold=1` freezes after pulse (mobile) / wash (desktop).
+    // `?hold=1` freezes after the typed line (before wash / curtain).
     if (phase === 'play' && introQuery().hold) {
       return () => window.cancelAnimationFrame(bootClear);
     }
 
-    if (phase === 'play' && handoffTimerRef.current == null) {
-      handoffTimerRef.current = window.setTimeout(() => {
-        if (mobile) {
-          markIntroSeen();
-          setPhase('lift');
-        } else {
-          setPhase('handoff');
-        }
-      }, mobile ? MOBILE_INTRO_MS : INTRO_MS);
-    }
     return () => window.cancelAnimationFrame(bootClear);
-  }, [phase, onComplete, mobile]);
+  }, [phase, onComplete, mobile, fullIntro]);
+
+  // Mount Trail only after typing — mounting during type stalls glyphs on both
+  // mobile and desktop. CSS pulse covers the hold while Trail loads under the curtain.
+  useEffect(() => {
+    if (!typed) return;
+    if (contentRequestedRef.current) return;
+    contentRequestedRef.current = true;
+    const kickoff = window.setTimeout(() => {
+      onRequestContent?.();
+    }, 48);
+    return () => window.clearTimeout(kickoff);
+  }, [typed, onRequestContent]);
+
+  useEffect(() => {
+    if (!mobile || phase !== 'play' || !typed) return;
+    if (introQuery().hold) return;
+    if (mobileLiftArmedRef.current) return;
+    if (!contentReady) return;
+
+    const typedAt = typedAtRef.current ?? Date.now();
+    const remainingSettle = Math.max(0, typedAt + TYPE_SETTLE_MS - Date.now());
+    const settle = window.setTimeout(() => {
+      if (mobileLiftArmedRef.current) return;
+      mobileLiftArmedRef.current = true;
+      markIntroSeen();
+      setPhase('lift');
+    }, remainingSettle);
+    return () => window.clearTimeout(settle);
+  }, [mobile, phase, typed, contentReady]);
+
+  // Desktop: after type + settle → wash → handoff (fly).
+  useEffect(() => {
+    if (mobile || !fullIntro || phase !== 'play' || !typed) return;
+    if (introQuery().hold) return;
+    if (washArmedRef.current) return;
+
+    const typedAt = typedAtRef.current ?? Date.now();
+    const remainingSettle = Math.max(0, typedAt + TYPE_SETTLE_MS - Date.now());
+    const settle = window.setTimeout(() => {
+      if (washArmedRef.current) return;
+      washArmedRef.current = true;
+      setWashOn(true);
+      if (handoffTimerRef.current == null) {
+        handoffTimerRef.current = window.setTimeout(() => {
+          setPhase('handoff');
+        }, WASH_MS + WASH_HOLD_MS);
+      }
+    }, remainingSettle);
+    return () => window.clearTimeout(settle);
+  }, [mobile, fullIntro, phase, typed]);
 
   useLayoutEffect(() => {
     if (mobile || phase !== 'handoff') return;
@@ -297,11 +474,10 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
 
     const liftMs = mobile ? MOBILE_LIFT_MS : LIFT_MS;
     const doneAt = window.setTimeout(() => {
-      // Unmount overlay; the done-phase layout effect reveals the nav K / clears boot.
       setPhase('done');
     }, liftMs);
     return () => window.clearTimeout(doneAt);
-  }, [phase, mobile]);
+  }, [phase, mobile, fullIntro]);
 
   useEffect(
     () => () => {
@@ -313,6 +489,7 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
         'trail-intro-lock',
         'trail-intro-booting',
         'trail-intro-mobile',
+        'trail-intro-has-type',
       );
     },
     [],
@@ -338,10 +515,18 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
         <motion.div
           className="absolute inset-0 overflow-hidden bg-paper"
           initial={false}
-          animate={{ y: lifting ? liftY : 0 }}
+          animate={
+            mobile
+              ? // Wipe upward: page is revealed from the bottom → top (curtain rises).
+                { clipPath: lifting ? 'inset(0 0 100% 0)' : 'inset(0 0 0% 0)' }
+              : { y: lifting ? liftY : 0 }
+          }
           transition={{
             duration: liftMs / 1000,
-            ease: EASE_OUT,
+            ease: mobile ? EASE_MOBILE_LIFT : EASE_OUT,
+          }}
+          style={{
+            willChange: lifting ? (mobile ? 'clip-path' : 'transform') : undefined,
           }}
         >
           <div className="absolute inset-0 surface-grain" aria-hidden="true" />
@@ -350,20 +535,42 @@ export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
             <motion.div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 bg-cobalt"
-              initial={{ clipPath: 'circle(0% at 50% 50%)' }}
-              animate={{ clipPath: 'circle(150% at 50% 50%)' }}
+              initial={false}
+              animate={{
+                clipPath:
+                  washOn || handingOff
+                    ? 'circle(150% at 50% 50%)'
+                    : 'circle(0% at 50% 50%)',
+              }}
               transition={{
-                delay: WASH_AT_S,
                 duration: WASH_MS / 1000,
                 ease: EASE_WASH,
               }}
             />
           ) : null}
 
-          {/* Stage sized for the coin + tip-pulse expand (1.75×). */}
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="relative h-[17.5rem] w-[17.5rem] md:h-[19.25rem] md:w-[19.25rem]">
-              <IntroK hide={flying} mobile={mobile} />
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-6">
+            {/* Fixed stack: type slot is always reserved so the coin doesn’t bump. */}
+            <div className="flex w-full max-w-[18rem] flex-col items-center">
+              <div className="relative size-40 md:size-[11rem]">
+                <IntroK hide={flying} mobile={mobile} />
+              </div>
+              {fullIntro ? (
+                <div className="mt-6 w-full shrink-0">
+                  {phase === 'play' || phase === 'lift' || phase === 'handoff' ? (
+                    <IntroTypeLine
+                      active={phase === 'play' && !typed}
+                      onDone={onTyped}
+                      inverted={!mobile && (washOn || handingOff)}
+                    />
+                  ) : (
+                    <div
+                      className={`${TYPE_SLOT_CLASS} text-cobalt`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              ) : null}
             </div>
           </div>
         </motion.div>

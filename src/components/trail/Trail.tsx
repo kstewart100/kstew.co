@@ -1344,6 +1344,7 @@ export function Trail({ edges }: { edges: Edges }) {
           {len > 0 && (
             <div
               ref={tipRef}
+              data-trail-tip=""
               aria-hidden="true"
               className="pointer-events-none absolute left-0 top-0 z-30 will-change-transform"
             >
@@ -1356,13 +1357,13 @@ export function Trail({ edges }: { edges: Edges }) {
                     left: -markerSize / 2,
                     top: -markerSize / 2,
                   }}
-                  initial={{ scale: 1, opacity: 0.9 }}
-                  animate={{ scale: 1.75, opacity: 0 }}
+                  initial={{ scale: 1, opacity: 0.32 }}
+                  animate={{ scale: 1.28, opacity: 0 }}
                   transition={{
-                    duration: 1.4,
+                    duration: 1.6,
                     ease: [0.23, 1, 0.32, 1],
                     repeat: Infinity,
-                    repeatDelay: 0,
+                    repeatDelay: 0.2,
                   }}
                 />
               )}
@@ -1399,6 +1400,7 @@ export function Trail({ edges }: { edges: Edges }) {
             }}
           >
             <img
+              data-trail-topo=""
               src="/images/trail/contours-geo.svg?v=21"
               alt=""
               className="absolute left-1/2 top-0 w-[min(1600px,400%)] max-w-none -translate-x-1/2 -translate-y-[30%] opacity-[0.5]"
@@ -1443,6 +1445,7 @@ export function Trail({ edges }: { edges: Edges }) {
           {len > 0 && (
             <div
               ref={tipRef}
+              data-trail-tip=""
               aria-hidden="true"
               className="pointer-events-none absolute left-0 top-0 z-[6] will-change-transform"
             >
@@ -1455,13 +1458,13 @@ export function Trail({ edges }: { edges: Edges }) {
                     left: -markerSize / 2,
                     top: -markerSize / 2,
                   }}
-                  initial={{ scale: 1, opacity: 0.9 }}
-                  animate={{ scale: 1.75, opacity: 0 }}
+                  initial={{ scale: 1, opacity: 0.32 }}
+                  animate={{ scale: 1.28, opacity: 0 }}
                   transition={{
-                    duration: 1.4,
+                    duration: 1.6,
                     ease: [0.23, 1, 0.32, 1],
                     repeat: Infinity,
-                    repeatDelay: 0,
+                    repeatDelay: 0.2,
                   }}
                 />
               )}

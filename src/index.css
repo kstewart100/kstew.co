@@ -952,6 +952,52 @@ html.trail-intro-lock:not(.trail-intro-mobile) [data-intro-k-target] {
   transition: none;
 }
 
+/*
+  Intro coin pulse as CSS (not Framer) so it keeps ticking on the compositor
+  while Trail mounts under the curtain and blocks the main thread.
+*/
+@keyframes trail-intro-coin-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.32;
+  }
+  82% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+
+.trail-intro-coin-pulse {
+  pointer-events: none;
+  position: absolute;
+  inset: calc(8.325% - 2px);
+  border-radius: 9999px;
+  background-color: #2f48d8;
+  will-change: transform, opacity;
+  transform: translateZ(0);
+  animation: trail-intro-coin-pulse 1.3s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+.trail-intro-coin-pulse--mobile {
+  animation-delay: 0.12s;
+}
+
+.trail-intro-coin-pulse--desktop {
+  animation-delay: 0.35s;
+  animation-duration: 2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trail-intro-coin-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pt-page-moveToRightEasing,
   .pt-page-moveFromLeft {
