@@ -23,7 +23,14 @@ function clamp01(value: number) {
   return Math.min(1, Math.max(0, value));
 }
 
-export function TrailKBadge({ className = 'h-9 w-9' }: { className?: string }) {
+export function TrailKBadge({
+  className = 'h-9 w-9',
+  /** 4px cobalt ring on the intro coin. Off in the header. */
+  ring = false,
+}: {
+  className?: string;
+  ring?: boolean;
+}) {
   return (
     <svg
       width="36"
@@ -32,7 +39,15 @@ export function TrailKBadge({ className = 'h-9 w-9' }: { className?: string }) {
       className={`block shrink-0 ${className}`}
       aria-hidden="true"
     >
-      <circle cx="20" cy="20" r="16.67" fill="#F4EFE6" />
+      <circle
+        cx="20"
+        cy="20"
+        r="16.67"
+        fill="#F4EFE6"
+        stroke={ring ? '#2F48D8' : undefined}
+        strokeWidth={ring ? 4 : undefined}
+        vectorEffect={ring ? 'non-scaling-stroke' : undefined}
+      />
       <g
         stroke="#2F48D8"
         strokeWidth="2.625"
@@ -140,7 +155,8 @@ export function TrailNav({
         <Link
           to={homeTo}
           aria-label="Kyle Stewart, home"
-          className="inline-flex items-center transition-opacity hover:opacity-80"
+          data-intro-k-target
+          className="inline-flex items-center hover:opacity-80"
         >
           <TrailKBadge />
         </Link>
@@ -168,55 +184,58 @@ export const TrailFooter = React.forwardRef<HTMLElement, TrailFooterProps>(
         className={`relative z-0 overflow-visible bg-cobalt py-16 text-paper ${className}`.trim()}
       >
         {children}
-        <div className={`${TRAIL_RAIL} flex flex-col gap-10`}>
-          <h2 className="text-[clamp(64px,8vw,120px)] font-semibold leading-[0.95] tracking-[-0.04em]">
-            Let&apos;s talk.
-          </h2>
-          <div className="flex flex-wrap gap-4">
-            <ContactButton
-              email={EMAIL}
-              variant="trail"
-              triggerClassName={TRAIL_CONTACT_FILLED}
-            />
-            <PillButton href={LINKEDIN_URL} variant="outline" external>
-              LinkedIn
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 18 18"
-                fill="none"
-                aria-hidden="true"
-                className="opacity-75"
-              >
-                <path
-                  d="M5.25 12.75L12.75 5.25M6 5.25h6.75V12"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </PillButton>
-          </div>
-          <div className="h-px w-full bg-paper/20" />
-          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-            <div className="flex max-w-[576px] items-center gap-4">
-              <img
-                src="/images/k-badge-reversed.svg"
-                alt=""
-                width={40}
-                height={40}
-                className="h-10 w-10 shrink-0 opacity-75"
-                decoding="async"
+        <div className={`${TRAIL_RAIL} flex flex-col items-start gap-10`}>
+          {/* Same optical left hang as `.home-trail__hero-type` so L stems share an edge. */}
+          <div className="home-trail__footer-content flex w-full flex-col items-start gap-10">
+            <h2 className="text-[clamp(64px,8vw,120px)] font-semibold leading-[0.95] tracking-[-0.04em]">
+              Let&apos;s talk.
+            </h2>
+            <div className="flex flex-wrap gap-4">
+              <ContactButton
+                email={EMAIL}
+                variant="trail"
+                triggerClassName={TRAIL_CONTACT_FILLED}
               />
-              <p className={TRIP_LABEL_CLASS}>
-                Made with care across California, New Zealand, and many other places
-                with support from excellent friends.
+              <PillButton href={LINKEDIN_URL} variant="outline" external>
+                LinkedIn
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 18 18"
+                  fill="none"
+                  aria-hidden="true"
+                  className="opacity-75"
+                >
+                  <path
+                    d="M5.25 12.75L12.75 5.25M6 5.25h6.75V12"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </PillButton>
+            </div>
+            <div className="h-px w-full bg-paper/20" />
+            <div className="flex max-w-[576px] flex-col items-start gap-4">
+              <div className="flex items-center gap-4">
+                <img
+                  src="/images/k-badge-reversed.svg"
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="h-10 w-10 shrink-0 opacity-75"
+                  decoding="async"
+                />
+                <p className={TRIP_LABEL_CLASS}>
+                  Made with care across California, New Zealand, and many other places
+                  with support from excellent friends.
+                </p>
+              </div>
+              <p className="font-mono text-sm leading-[1.05] opacity-75">
+                © Kyle Stewart 2026 · All rights reserved.
               </p>
             </div>
-            <p className="font-mono text-sm leading-[1.05] opacity-75">
-              © Kyle Stewart 2026 · All rights reserved.
-            </p>
           </div>
         </div>
       </footer>

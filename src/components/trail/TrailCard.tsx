@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  animate,
   motion,
   useMotionValue,
-  useReducedMotion,
   useTransform,
   type MotionValue,
 } from 'framer-motion';
@@ -21,8 +19,6 @@ const BORDER = 4;
 
 /** Cobalt outline halves: top midpoint → left/right → meet at bottom midpoint. */
 const { left: BORDER_LEFT, right: BORDER_RIGHT } = cardBorderHalves();
-/** Path-length fractions keyed to fill Y so stroke tips stay level with the fill. */
-const BORDER_SEGMENTS = borderHalfSegments();
 
 /** Soft elev: blur = 2× Y; opacity softens as the surface rises. */
 const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
@@ -33,21 +29,15 @@ const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
 const ELEV_SHADOW_HOVER =
   'hover:-translate-y-0.5 hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]';
 
-const WAKE_EASE = [0.23, 1, 0.32, 1] as const;
-
 /**
- * A card beside the Milford spine. Starts cobalt; a paper copy sits over it, clipped from
- * the bottom. Scroll fill is binary: once the tip kisses the card it snaps to paper + full
- * outline; scroll back above the card and it empties. No partial scrub states.
- *
- * Hover/focus wakes any card to paper + blue outline (same language as ExploreCard) with a
- * short splash ease, without undoing a scroll-driven fill once the tip has already passed.
+ * A card beside the Milford spine. Starts cobalt; a paper copy sits over it.
+ * Fill is binary and instant: tip on the card (or hover/focus) → full paper +
+ * outline; otherwise empty. No directional wipe or partial scrub states.
  *
  * Type and padding use container query units so they scale with the artboard-sized box
  * (675×375 in Figma) instead of overflowing at narrower viewports.
  */
 export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionValue<number> }) {
-  const reduceMotion = useReducedMotion();
   const [active, setActive] = useState(false);
   const [fineHover, setFineHover] = useState(() =>
     typeof window !== 'undefined'
@@ -69,25 +59,21 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
       hoverBoost.set(0);
       return;
     }
-    const controls = animate(hoverBoost, active ? 1 : 0, {
-      duration: reduceMotion ? 0 : active ? 0.55 : 0.4,
-      ease: WAKE_EASE,
-    });
-    return () => controls.stop();
-  }, [active, fineHover, hoverBoost, reduceMotion]);
+    hoverBoost.set(active ? 1 : 0);
+  }, [active, fineHover, hoverBoost]);
 
-  // Scroll is all-or-nothing: tip on the card → full paper; tip above → empty.
-  // Hover still eases through splashFill so the wake reads on pointer enter/leave.
+  // Scroll + hover are all-or-nothing snaps — no directional fill animation.
   const scrollLatch = useTransform(fill, (f): number => (f > 0 ? 1 : 0));
   const visualFill = useTransform(
     [scrollLatch, hoverBoost],
     ([scroll, hover]: number[]) => Math.max(scroll, hover),
   );
-  const clipPath = useTransform(visualFill, (f) => {
-    const v = splashFill(f);
-    return `inset(0 0 ${(1 - v) * 100}% 0)`;
-  });
-  const strokeOffset = useTransform(visualFill, (f) => 1 - borderProgressForFill(f));
+  const clipPath = useTransform(visualFill, (f) =>
+    f > 0 ? 'inset(0 0 0% 0)' : 'inset(0 0 100% 0)',
+  );
+  const strokeOffset = useTransform(visualFill, (f) => (f > 0 ? 0 : 1));
+
+  const isAbout = card.kind === 'about';
 
   const wakeProps = {
     onMouseEnter: () => setActive(true),
@@ -111,7 +97,11 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
       </motion.div>
       <svg
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full overflow-visible text-cobalt transition-colors duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:text-cobalt-bright group-focus-visible:text-cobalt-bright"
+        className={`pointer-events-none absolute inset-0 h-full w-full overflow-visible text-cobalt transition-colors duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+          isAbout
+            ? ''
+            : 'group-hover:text-cobalt-bright group-focus-visible:text-cobalt-bright'
+        }`}
         viewBox={`0 0 ${CARD_W} ${CARD_H}`}
         fill="none"
       >
@@ -133,11 +123,14 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
   );
 
   // Corner radius in cqi so it tracks card width the same way the SVG outline does.
-  const shellClass = `group [container-type:inline-size] relative block h-full w-full rounded-[3.11cqi] ${ELEV_SHADOW} ${ELEV_SHADOW_HOVER} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375]`;
+  // About is static copy (no link) — skip lift + wake hover; scroll fill still applies.
+  const shellClass = `group [container-type:inline-size] relative block h-full w-full rounded-[3.11cqi] ${ELEV_SHADOW} ${
+    isAbout ? '' : ELEV_SHADOW_HOVER
+  } outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375}`;
 
-  if (card.kind === 'about' || !card.href) {
+  if (isAbout || !card.href) {
     return (
-      <div className={shellClass} {...wakeProps}>
+      <div className={shellClass} {...(isAbout ? {} : wakeProps)}>
         {layers}
       </div>
     );
@@ -216,66 +209,6 @@ function cardBorderHalves(): { left: string; right: string } {
   return { left, right };
 }
 
-/** Lengths along one half-path (symmetric left/right). */
-function borderHalfSegments() {
-  const { r, L, T, B, midX } = borderGeom();
-  const top = midX - (L + r);
-  const corner = (Math.PI / 2) * r;
-  const side = B - T - 2 * r;
-  const bottom = midX - (L + r);
-  return {
-    top,
-    corner,
-    side,
-    bottom,
-    total: top + corner + side + corner + bottom,
-    T,
-    B,
-    r,
-  };
-}
-
-/**
- * Hover wake band: compresses the 0→1 hoverBoost ease so paper + outline finish early
- * in the enter animation. Scroll fill never sees this — it latches to 0 or 1 upstream.
- */
-const IMPACT_BAND = 0.1;
-
-/** Hover splash ease. Scroll path already latched; binary inputs stay binary. */
-function splashFill(f: number): number {
-  if (f <= 0) return 0;
-  if (f >= IMPACT_BAND) return 1;
-  // Ease-out so the first frames of hover dump most of the fill.
-  return 1 - Math.pow(1 - f / IMPACT_BAND, 3);
-}
-
-/**
- * Outline tracks the same wake as paper: flare to the side edges, then race down
- * with the paper frontier and meet at the bottom midpoint. Full latch → full outline.
- */
-function borderProgressForFill(f: number): number {
-  const { top, corner, side, bottom, total, T, B, r } = BORDER_SEGMENTS;
-  if (f <= 0) return 0;
-
-  const atSide = top + corner;
-  const sideTop = T + r;
-  const sideBot = B - r;
-  const v = splashFill(f);
-  if (v >= 1) return 1;
-
-  const fillY = v * CARD_H;
-
-  if (fillY <= sideTop) {
-    const t = Math.min(Math.max(fillY / sideTop, 0), 1);
-    return (atSide * Math.pow(t, 0.25)) / total;
-  }
-  if (fillY < sideBot) {
-    return (atSide + (fillY - sideTop)) / total;
-  }
-  const t = Math.min(Math.max((fillY - sideBot) / (CARD_H - sideBot), 0), 1);
-  return (atSide + side + (corner + bottom) * t) / total;
-}
-
 /**
  * Outer padding ≥ inner gap (both 6cqi). Logo + title (or about body) stay top;
  * section icon sits on the bottom edge — above the CTA when there is one.
@@ -290,11 +223,12 @@ function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolea
   const section = sectionIdForCard(card);
 
   if (card.kind === 'about') {
+    // 2.67cqi = 18px at 675 — keep the icon in artboard units so it doesn’t eat the bottom gap.
     return (
-      <div className="flex min-h-0 flex-col gap-[2.4cqi]">
+      <div className="flex max-h-full min-h-0 flex-col gap-[2.4cqi] overflow-hidden">
         <SectionIcon
           section={section}
-          className="size-[18px]"
+          className="size-[2.67cqi]"
           size={TRAIL_ICON_PX}
           stroke={1.75}
         />

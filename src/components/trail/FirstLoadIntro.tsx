@@ -1,71 +1,40 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  IconBackpack,
-  IconCampfire,
-  IconMap,
-  IconShoe,
-  type Icon,
-} from '@tabler/icons-react';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { motion } from 'framer-motion';
 
-import { tripIconSrc, type TripIconName } from './trips';
+import { TrailKBadge } from './TrailChrome';
 
 const SESSION_KEY = 'kstew-trail-intro-seen';
-const INTRO_MS = 6400;
-const EXIT_MS = 1120;
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
-const EASE_EMPHASIZED = [0.05, 0.7, 0.1, 1] as const;
-
-type ChipTone = 'cobalt' | 'paper' | 'lime' | 'ink' | 'mist' | 'navy';
-
-type ChipDef =
-  | { kind: 'trip'; name: TripIconName; tone: ChipTone; rotate: number }
-  | { kind: 'tabler'; Icon: Icon; tone: ChipTone; rotate: number }
-  | { kind: 'logo'; tone: ChipTone; rotate: number };
-
-const TONE_CLASS: Record<ChipTone, string> = {
-  cobalt: 'bg-cobalt text-paper shadow-[0_8px_16px_rgba(19,27,61,0.18)]',
-  paper: 'bg-paper text-cobalt shadow-[0_8px_16px_rgba(19,27,61,0.14)] ring-1 ring-ink/10',
-  lime: 'bg-lime text-ink shadow-[0_8px_16px_rgba(19,27,61,0.14)]',
-  ink: 'bg-ink text-lime shadow-[0_8px_16px_rgba(19,27,61,0.2)]',
-  mist: 'bg-mist text-cobalt shadow-[0_6px_12px_rgba(19,27,61,0.1)]',
-  navy: 'bg-navy text-paper shadow-[0_8px_16px_rgba(19,27,61,0.18)]',
-};
-
+/** Same mark as the nav badge — just larger in the center. */
+const INTRO_BADGE_CLASS = 'h-40 w-40 md:h-[11rem] md:w-[11rem]';
 /**
- * Pog-stack rest — shared center with enough slip that lower rims peek out.
- * Offsets in vmin; rotate lives on ChipDef.
+ * Sequence:
+ * 1. Coin present on load (no appear tween)
+ * 2. Tip pulse (same as trail tip)
+ * 3. Cobalt wash
+ * 4. Fly to header (ring fades)
+ * 5. Curtain lift
  */
-const REST: Array<{ x: number; y: number; z: number }> = [
-  { x: -1.6, y: 1.8, z: 1 },
-  { x: 2.0, y: -1.1, z: 2 },
-  { x: -0.8, y: -2.1, z: 3 },
-  { x: 1.7, y: 1.4, z: 4 },
-  { x: -2.2, y: 0.4, z: 5 },
-  { x: 0.9, y: -1.7, z: 6 },
-  { x: 0.2, y: 2.0, z: 7 },
-  { x: -1.3, y: -0.9, z: 8 },
-  { x: 1.9, y: 0.6, z: 9 },
-  { x: -0.5, y: 0.3, z: 10 },
-  { x: 0.6, y: -0.4, z: 11 },
-  { x: 0, y: 0, z: 12 },
-];
+/** Short beat with the coin on screen before the tip pulse starts. */
+const PULSE_AT_S = 0.35;
+/** Matches Trail.tsx tip pulse. */
+const PULSE_MS = 1400;
+const PULSE_SCALE = 1.75;
+const PULSE_EASE = [0.23, 1, 0.32, 1] as const;
+/** Cobalt flood after one full tip-pulse cycle. */
+const WASH_AT_S = PULSE_AT_S + PULSE_MS / 1000 + 0.15;
+const WASH_MS = 920;
+/** Hold the full cobalt field, then start the header handoff. */
+const INTRO_MS = Math.round((WASH_AT_S + WASH_MS / 1000 + 0.85) * 1000);
+/** K flies to the header badge (ring fades), then the cobalt curtain lifts. */
+const HAND_MS = 1100;
+const LIFT_MS = 1200;
+const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+const EASE_WASH = [0.22, 1, 0.36, 1] as const;
 
-const CHIPS: ChipDef[] = [
-  { kind: 'trip', name: 'mountain', tone: 'cobalt', rotate: -18 },
-  { kind: 'tabler', Icon: IconBackpack, tone: 'paper', rotate: 14 },
-  { kind: 'trip', name: 'boat', tone: 'lime', rotate: -9 },
-  { kind: 'tabler', Icon: IconCampfire, tone: 'ink', rotate: 22 },
-  { kind: 'trip', name: 'sunny', tone: 'mist', rotate: -26 },
-  { kind: 'tabler', Icon: IconMap, tone: 'navy', rotate: 8 },
-  { kind: 'trip', name: 'waterfall', tone: 'cobalt', rotate: 17 },
-  { kind: 'tabler', Icon: IconShoe, tone: 'lime', rotate: -13 },
-  { kind: 'trip', name: 'hut', tone: 'paper', rotate: 20 },
-  { kind: 'trip', name: 'waves', tone: 'ink', rotate: -7 },
-  { kind: 'trip', name: 'trail-sign', tone: 'cobalt', rotate: 11 },
-  /** Lands last — top of the pog stack. */
-  { kind: 'logo', tone: 'paper', rotate: 4 },
-];
+type IntroPhase = 'idle' | 'play' | 'handoff' | 'lift' | 'done';
+
+type FlyRect = { left: number; top: number; size: number };
 
 function prefersReducedMotion() {
   return (
@@ -104,107 +73,95 @@ function markIntroSeen() {
   }
 }
 
-function ChipGlyph({ chip }: { chip: ChipDef }) {
-  if (chip.kind === 'logo') {
-    // Same K mark as TrailKBadge — cropped tighter + larger so it fills the pog.
-    return (
-      <svg
-        viewBox="12 8 18 24"
-        className="h-[3.35rem] w-[3.35rem] md:h-[3.75rem] md:w-[3.75rem]"
-        aria-hidden="true"
-      >
-        <g
-          stroke="currentColor"
-          strokeWidth="2.35"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        >
-          <path d="M15.8 10.8v18.3" />
-          <path d="M26.3 13.6l-10.5 8.7" />
-          <path d="M17.3 21l8.5 7.8" />
-        </g>
-      </svg>
-    );
-  }
-
-  if (chip.kind === 'tabler') {
-    const Icon = chip.Icon;
-    return <Icon size={32} stroke={1.75} aria-hidden="true" className="md:h-9 md:w-9" />;
-  }
-
-  return (
-    <span
-      aria-hidden="true"
-      className="block h-8 w-8 bg-current md:h-9 md:w-9"
-      style={{
-        WebkitMask: `url(${tripIconSrc(chip.name)}) center / contain no-repeat`,
-        mask: `url(${tripIconSrc(chip.name)}) center / contain no-repeat`,
-      }}
-    />
-  );
+function readRect(el: Element | null): FlyRect | null {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return null;
+  return {
+    left: r.left,
+    top: r.top,
+    size: Math.min(r.width, r.height),
+  };
 }
 
-/** Framer Motion interpolates px numbers; vmin strings snap to the end state. */
-function vminPx(n: number) {
-  if (typeof window === 'undefined') return n;
-  return (n * Math.min(window.innerWidth, window.innerHeight)) / 100;
-}
-
-function IntroChip({
-  chip,
-  rest,
-  index,
-  total,
-}: {
-  chip: ChipDef;
-  rest: { x: number; y: number; z: number };
-  index: number;
-  total: number;
-}) {
-  // Slam in from alternating sides / above — land on the same pog stack.
-  const delay = 0.12 + index * (3.1 / Math.max(total - 1, 1));
-  const fromLeft = index % 2 === 0;
-  const startX = vminPx(fromLeft ? -36 - (index % 4) * 2 : 36 + (index % 4) * 2);
-  const startY = vminPx(-28 - (index % 3) * 4);
-  const midX = vminPx(fromLeft ? -8 : 8);
-  const midY = vminPx(-14);
-  const spinIn = chip.rotate + (fromLeft ? -120 : 120);
+function IntroK({ hide = false }: { hide?: boolean }) {
+  const reduceMotion = prefersReducedMotion();
 
   return (
     <div
-      className="absolute left-1/2 top-1/2"
-      style={{
-        zIndex: rest.z,
-        transform: `translate(calc(-50% + ${rest.x}vmin), calc(-50% + ${rest.y}vmin))`,
-      }}
+      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+      style={{ visibility: hide ? 'hidden' : 'visible' }}
     >
-      <motion.div
-        className={`flex h-[5rem] w-[5rem] items-center justify-center rounded-full md:h-[5.5rem] md:w-[5.5rem] ${TONE_CLASS[chip.tone]}`}
-        initial={{
-          x: startX,
-          y: startY,
-          scale: 0.55,
-          opacity: 0,
-          rotate: spinIn,
-        }}
-        animate={{
-          x: [startX, midX, 0],
-          y: [startY, midY, 0],
-          scale: [0.55, 1.12, 1],
-          opacity: [0, 1, 1],
-          rotate: [spinIn, chip.rotate + (fromLeft ? 18 : -18), chip.rotate],
-        }}
-        transition={{
-          duration: 1.44,
-          delay,
-          times: [0, 0.62, 1],
-          ease: EASE_EMPHASIZED,
-        }}
-      >
-        <ChipGlyph chip={chip} />
-      </motion.div>
+      <div data-intro-k-coin="" className="relative">
+        {/* Same pulse as the trail tip — cobalt disk scales out and fades. */}
+        {!reduceMotion && !hide ? (
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[calc(8.325%-2px)] rounded-full bg-cobalt"
+            initial={{ scale: 1, opacity: 0 }}
+            animate={{ scale: [1, PULSE_SCALE], opacity: [0.9, 0] }}
+            transition={{
+              delay: PULSE_AT_S,
+              duration: PULSE_MS / 1000,
+              ease: PULSE_EASE,
+              repeat: Infinity,
+              repeatDelay: 0,
+            }}
+          />
+        ) : null}
+        {/* Same SVG + proportions as the nav mark — only the box size differs. */}
+        <div className="relative">
+          <TrailKBadge ring className={INTRO_BADGE_CLASS} />
+        </div>
+      </div>
     </div>
+  );
+}
+
+/** Fixed-position K that FLIPs from center into the header badge. */
+function FlyingK({ from, to }: { from: FlyRect; to: FlyRect }) {
+  return (
+    <motion.div
+      aria-hidden="true"
+      className="pointer-events-none fixed left-0 top-0 z-[110]"
+      initial={{
+        x: from.left,
+        y: from.top,
+        width: from.size,
+        height: from.size,
+      }}
+      animate={{
+        x: to.left,
+        y: to.top,
+        width: to.size,
+        height: to.size,
+      }}
+      transition={{ duration: HAND_MS / 1000, ease: EASE_OUT }}
+      style={{ willChange: 'transform' }}
+    >
+      <div className="relative h-full w-full">
+        <TrailKBadge className="h-full w-full" />
+        {/* Ring fades out as the coin settles into the header mark. */}
+        <motion.svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+          viewBox="0 0 40 40"
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 0 }}
+          transition={{ duration: HAND_MS / 1000, ease: EASE_OUT }}
+        >
+          <circle
+            cx="20"
+            cy="20"
+            r="16.67"
+            fill="none"
+            stroke="#2F48D8"
+            strokeWidth={4}
+            vectorEffect="non-scaling-stroke"
+          />
+        </motion.svg>
+      </div>
+    </motion.div>
   );
 }
 
@@ -213,90 +170,174 @@ type FirstLoadIntroProps = {
 };
 
 /**
- * First-visit homepage intro — paper stage, trail icons slamming into a
- * pog stack. Skip with reduced motion; force replay with `?intro=1`.
+ * First-visit homepage intro:
+ * coin on load → tip pulse → cobalt wash → fly to header (ring fades) → curtain lift.
+ * Skip with reduced motion; force with `?intro=1`.
+ * Note: `?hold=1` freezes before the header handoff / curtain lift.
  */
 export function FirstLoadIntro({ onComplete }: FirstLoadIntroProps) {
-  const [phase, setPhase] = useState<'idle' | 'play' | 'exit' | 'done'>(() =>
-    shouldPlayIntro() ? 'play' : 'done',
-  );
+  const [phase, setPhase] = useState<IntroPhase>(() => {
+    const play = shouldPlayIntro();
+    // Sync with the index.html boot script — hide nav K before first paint.
+    if (play) {
+      document.documentElement.classList.add('trail-intro-lock');
+    } else {
+      document.documentElement.classList.remove(
+        'trail-intro-lock',
+        'trail-intro-booting',
+      );
+    }
+    return play ? 'play' : 'done';
+  });
+  const [flyFrom, setFlyFrom] = useState<FlyRect | null>(null);
+  const [flyTo, setFlyTo] = useState<FlyRect | null>(null);
+  /** Survives Strict Mode effect remounts so we only schedule handoff once. */
+  const handoffTimerRef = useRef<number | null>(null);
 
-  const chips = useMemo(
-    () =>
-      CHIPS.map((chip, i) => ({
-        chip,
-        rest: REST[i % REST.length],
-      })),
-    [],
-  );
-
-  useEffect(() => {
-    if (phase !== 'play') return undefined;
-
-    document.documentElement.classList.add('trail-intro-lock');
-    // `?hold=1` freezes on the piled icons for review / screenshots.
-    if (introQuery().hold) {
-      return () => document.documentElement.classList.remove('trail-intro-lock');
+  useLayoutEffect(() => {
+    if (phase === 'done' || phase === 'idle') {
+      document.documentElement.classList.remove(
+        'trail-intro-lock',
+        'trail-intro-booting',
+      );
+      return undefined;
     }
 
-    const exitAt = window.setTimeout(() => setPhase('exit'), INTRO_MS);
-    return () => {
-      window.clearTimeout(exitAt);
-      document.documentElement.classList.remove('trail-intro-lock');
-    };
+    document.documentElement.classList.add('trail-intro-lock');
+    // Wait one frame so the intro overlay is painted, then drop the boot veil.
+    const bootClear = window.requestAnimationFrame(() => {
+      document.documentElement.classList.remove('trail-intro-booting');
+    });
+
+    // `?hold=1` freezes after the wash — skips handoff / lift for review.
+    if (phase === 'play' && introQuery().hold) {
+      return () => window.cancelAnimationFrame(bootClear);
+    }
+
+    if (phase === 'play' && handoffTimerRef.current == null) {
+      handoffTimerRef.current = window.setTimeout(() => {
+        setPhase('handoff');
+      }, INTRO_MS);
+    }
+    return () => window.cancelAnimationFrame(bootClear);
+  }, [phase]);
+
+  useLayoutEffect(() => {
+    if (phase !== 'handoff') return;
+
+    const from =
+      readRect(document.querySelector('[data-intro-k-coin]')) ??
+      ({
+        left: window.innerWidth / 2 - 40,
+        top: window.innerHeight / 2 - 40,
+        size: 80,
+      } satisfies FlyRect);
+
+    const to =
+      readRect(document.querySelector('[data-intro-k-target]')) ??
+      ({
+        left: 24,
+        top: 18,
+        size: 36,
+      } satisfies FlyRect);
+
+    setFlyFrom(from);
+    setFlyTo(to);
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== 'exit') return undefined;
+    if (phase !== 'handoff' || !flyFrom || !flyTo) return undefined;
 
     markIntroSeen();
+    const liftAt = window.setTimeout(() => setPhase('lift'), HAND_MS);
+    return () => window.clearTimeout(liftAt);
+  }, [phase, flyFrom, flyTo]);
+
+  useEffect(() => {
+    if (phase !== 'lift') return undefined;
+
     const doneAt = window.setTimeout(() => {
-      document.documentElement.classList.remove('trail-intro-lock');
+      // Unmount flying K while the real badge is still hidden, then reveal it
+      // on the next frame with no opacity tween (avoids a double-K flicker).
       setPhase('done');
-      onComplete?.();
-    }, EXIT_MS);
+      window.requestAnimationFrame(() => {
+        document.documentElement.classList.remove(
+          'trail-intro-lock',
+          'trail-intro-booting',
+        );
+        onComplete?.();
+      });
+    }, LIFT_MS);
     return () => window.clearTimeout(doneAt);
   }, [phase, onComplete]);
 
+  useEffect(
+    () => () => {
+      if (handoffTimerRef.current != null) {
+        window.clearTimeout(handoffTimerRef.current);
+        handoffTimerRef.current = null;
+      }
+      document.documentElement.classList.remove(
+        'trail-intro-lock',
+        'trail-intro-booting',
+      );
+    },
+    [],
+  );
+
   if (phase === 'done' || phase === 'idle') return null;
 
+  const handingOff = phase === 'handoff' || phase === 'lift';
+  const lifting = phase === 'lift';
+  const flying = Boolean(handingOff && flyFrom && flyTo);
+  const liftY =
+    typeof window !== 'undefined' ? -Math.round(window.innerHeight * 1.12) : '-112vh';
+
   return (
-    <AnimatePresence>
-      {phase === 'play' || phase === 'exit' ? (
+    <>
+      <div
+        className="fixed inset-0 z-[100]"
+        role="status"
+        aria-live="polite"
+        aria-label="Loading"
+      >
         <motion.div
-          key="trail-intro"
-          className="fixed inset-0 z-[100] overflow-hidden bg-paper"
-          role="status"
-          aria-live="polite"
-          aria-label="Loading"
-          initial={{ opacity: 1 }}
-          animate={
-            phase === 'exit'
-              ? { opacity: 0, scale: 1.02 }
-              : { opacity: 1, scale: 1 }
-          }
-          exit={{ opacity: 0 }}
-          transition={{ duration: EXIT_MS / 1000, ease: EASE_OUT }}
+          className="absolute inset-0 overflow-hidden bg-paper"
+          initial={false}
+          animate={{ y: lifting ? liftY : 0 }}
+          transition={{
+            duration: LIFT_MS / 1000,
+            ease: EASE_OUT,
+          }}
         >
           <div className="absolute inset-0 surface-grain" aria-hidden="true" />
 
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-cobalt"
+            initial={{ clipPath: 'circle(0% at 50% 50%)' }}
+            animate={{ clipPath: 'circle(150% at 50% 50%)' }}
+            transition={{
+              delay: WASH_AT_S,
+              duration: WASH_MS / 1000,
+              ease: EASE_WASH,
+            }}
+          />
+
+          {/* Stage sized for the coin + tip-pulse expand (1.75×). */}
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="relative h-[min(28vmin,12rem)] w-[min(28vmin,12rem)]">
-              {chips.map(({ chip, rest }, index) => (
-                <IntroChip
-                  key={index}
-                  chip={chip}
-                  rest={rest}
-                  index={index}
-                  total={chips.length}
-                />
-              ))}
+            <div className="relative h-[17.5rem] w-[17.5rem] md:h-[19.25rem] md:w-[19.25rem]">
+              <IntroK hide={flying} />
             </div>
           </div>
-
-          <span className="sr-only">Loading portfolio</span>
         </motion.div>
-      ) : null}
-    </AnimatePresence>
+
+        <span className="sr-only">Loading portfolio</span>
+      </div>
+
+      {flying && flyFrom && flyTo
+        ? createPortal(<FlyingK from={flyFrom} to={flyTo} />, document.body)
+        : null}
+    </>
   );
 }

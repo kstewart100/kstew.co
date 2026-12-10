@@ -27,6 +27,43 @@
     <meta name="twitter:description" content="Content design for products that feel good to use." />
     <meta name="twitter:image" content="https://kstew.co/og-image.png?v=6" />
     <title>Kyle Stewart · Senior Content Designer</title>
+    <!--
+      Critical intro boot styles must live here (not the JS CSS bundle) so the
+      paper veil + nav-K hide apply before React's first paint.
+    -->
+    <style>
+      html.trail-intro-lock,
+      html.trail-intro-lock body {
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      html.trail-intro-lock [data-intro-k-target] {
+        opacity: 0 !important;
+        transition: none !important;
+      }
+      #trail-intro-boot {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: #f4efe6;
+        pointer-events: none;
+      }
+      html.trail-intro-booting #trail-intro-boot {
+        display: block;
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          var q = new URLSearchParams(location.search);
+          if (q.get('intro') === '1' || sessionStorage.getItem('kstew-trail-intro-seen') !== '1') {
+            document.documentElement.classList.add('trail-intro-lock', 'trail-intro-booting');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-PT2W6G363Z"></script>
     <script>
@@ -37,6 +74,7 @@
     </script>
   </head>
   <body>
+    <div id="trail-intro-boot" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
     <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
