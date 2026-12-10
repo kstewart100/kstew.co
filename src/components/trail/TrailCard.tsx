@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   motion,
@@ -7,14 +7,11 @@ import {
   type MotionValue,
 } from 'framer-motion';
 
+import { CompanyWordmark } from '../CompanyWordmark';
 import type { TrailCardData } from './cards';
+import { CARD_BORDER, useCardOutline } from './cardOutline';
 import { SectionIcon, sectionIdForCard } from './sectionIcons';
 import { TRAIL_ICON_PX } from './TripIcon';
-
-/** Design-size card width (artboard units) — corner radius is 21/675 of the laid-out width. */
-const CARD_W = 675;
-const CORNER_R = 21;
-const BORDER = 4;
 
 /** Soft elev: blur = 2× Y; opacity softens as the surface rises. */
 const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
@@ -41,26 +38,7 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
       : true,
   );
   const hoverBoost = useMotionValue(0);
-  const outlineRef = useRef<SVGSVGElement>(null);
-  const [box, setBox] = useState({ w: 0, h: 0 });
-
-  // Outline is drawn in real px so the stroke sits on the card edge at any aspect ratio.
-  useEffect(() => {
-    const el = outlineRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setBox((prev) =>
-        prev.w === width && prev.h === height ? prev : { w: width, h: height },
-      );
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const border = useMemo(
-    () => (box.w > 0 && box.h > 0 ? cardBorderHalves(box.w, box.h) : null),
-    [box.w, box.h],
-  );
+  const { ref: outlineRef, halves: border } = useCardOutline();
 
   useEffect(() => {
     const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -126,7 +104,7 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
             key={i}
             d={d}
             stroke="currentColor"
-            strokeWidth={BORDER + 1}
+            strokeWidth={CARD_BORDER + 1}
             strokeLinecap="round"
             strokeLinejoin="round"
             pathLength={1}
@@ -138,11 +116,13 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
     </>
   );
 
-  // Corner radius in cqi so it tracks card width the same way the SVG outline does.
+  // min-h-full + flex-1: desktop fills the artboard floor; mobile sizes to copy.
+  // Never pair flex-1 with overflow-hidden on the fill layer — that zeros min-height
+  // and collapses every card to the same short box (title into icon/CTA).
   // About is static copy (no link) — skip lift + wake hover; scroll fill still applies.
-  const shellClass = `group [container-type:inline-size] relative block h-full w-full rounded-[3.11cqi] ${ELEV_SHADOW} ${
+  const shellClass = `group [container-type:inline-size] relative flex min-h-full w-full flex-1 flex-col rounded-[3.11cqi] ${ELEV_SHADOW} ${
     isAbout ? '' : ELEV_SHADOW_HOVER
-  } outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper max-md:aspect-[675/375}`;
+  } outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper`;
 
   if (isAbout || !card.href) {
     return (
@@ -175,64 +155,13 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
   );
 }
 
-type BorderGeom = {
-  r: number;
-  L: number;
-  R: number;
-  T: number;
-  B: number;
-  midX: number;
-};
-
-/** Stroke (BORDER + 1 px) centered BORDER/2 in, so its outer edge sits just past the card edge. */
-function borderGeom(w: number, h: number): BorderGeom {
-  const i = BORDER / 2;
-  const r = Math.max((CORNER_R / CARD_W) * w - i, 0);
-  return {
-    r,
-    L: i,
-    R: w - i,
-    T: i,
-    B: h - i,
-    midX: w / 2,
-  };
-}
-
-/**
- * Two border halves from the top-edge midpoint to the bottom-edge midpoint
- * (left via top-left/left/bottom-left; right via top-right/right/bottom-right).
- */
-function cardBorderHalves(w: number, h: number): { left: string; right: string } {
-  const { r, L, R, T, B, midX } = borderGeom(w, h);
-
-  const left = [
-    `M ${midX} ${T}`,
-    `L ${L + r} ${T}`,
-    `A ${r} ${r} 0 0 0 ${L} ${T + r}`,
-    `L ${L} ${B - r}`,
-    `A ${r} ${r} 0 0 0 ${L + r} ${B}`,
-    `L ${midX} ${B}`,
-  ].join(' ');
-
-  const right = [
-    `M ${midX} ${T}`,
-    `L ${R - r} ${T}`,
-    `A ${r} ${r} 0 0 1 ${R} ${T + r}`,
-    `L ${R} ${B - r}`,
-    `A ${r} ${r} 0 0 1 ${R - r} ${B}`,
-    `L ${midX} ${B}`,
-  ].join(' ');
-
-  return { left, right };
-}
-
 /**
  * Outer padding ≥ inner gap (both 6cqi). Logo + title (or about body) stay top;
  * section icon sits on the bottom edge — above the CTA when there is one.
  * Radius 21/675 ≈ 3.11cqi. Border stays 4px like Figma.
  */
 const BASE =
-  'flex h-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[6cqi]';
+  'flex min-h-full w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[6cqi]';
 
 function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolean }) {
   // Fill overlay is aria-hidden; keep it non-semantic so headings aren't duplicated.
@@ -242,14 +171,14 @@ function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolea
   if (card.kind === 'about') {
     // 2.67cqi = 18px at 675 — keep the icon in artboard units so it doesn’t eat the bottom gap.
     return (
-      <div className="flex max-h-full min-h-0 flex-col gap-[2.4cqi] overflow-hidden">
+      <div className="flex flex-col gap-[2.4cqi]">
         <SectionIcon
           section={section}
           className="size-[2.67cqi]"
           size={TRAIL_ICON_PX}
           stroke={1.75}
         />
-        <p className="min-h-0 text-[length:max(1rem,5.1cqi)] font-normal leading-[1.45]">
+        <p className="text-[length:max(1rem,5.1cqi)] font-normal leading-[1.45]">
           {card.body}
         </p>
       </div>
@@ -261,7 +190,7 @@ function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolea
 
   return (
     <>
-      <div className="flex min-h-0 flex-col gap-[2.4cqi]">
+      <div className="flex flex-col gap-[2.4cqi]">
         <Wordmark kind={card.logo} />
         <Title className="text-[length:max(1.4rem,6.4cqi)] font-semibold leading-[1.1] tracking-[-0.025em]">
           {card.title}
@@ -291,19 +220,12 @@ function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolea
   );
 }
 
-/** Brand mark — readable, still under the title’s weight. */
-const BRAND_MARK_H = 'h-[4.2cqi]';
+/** Brand mark — SVG currentColor, readable under the title’s weight. */
+const BRAND_MARK_H = 'h-[4.2cqi] w-auto shrink-0 self-start';
 
 function Wordmark({ kind }: { kind?: TrailCardData['logo'] }) {
   if (kind === 'intuit') {
-    return (
-      <BrandMark
-        label="Intuit"
-        src="/images/trail/logo-intuit-mark.png"
-        // 219×44
-        className={`${BRAND_MARK_H} aspect-[219/44]`}
-      />
-    );
+    return <CompanyWordmark name="Intuit" className={`${BRAND_MARK_H} aspect-[219/44]`} />;
   }
   if (kind === 'side') {
     return (
@@ -320,43 +242,7 @@ function Wordmark({ kind }: { kind?: TrailCardData['logo'] }) {
     );
   }
   if (kind === 'google') {
-    return (
-      <BrandMark
-        label="Google"
-        src="/images/trail/logo-google-mark.png"
-        // 183×60
-        className={`${BRAND_MARK_H} aspect-[183/60]`}
-      />
-    );
+    return <CompanyWordmark name="Google" className={`${BRAND_MARK_H} aspect-[183/60]`} />;
   }
   return null;
-}
-
-/** Cobalt/paper via currentColor — same asset works on both card fill layers. */
-function BrandMark({
-  label,
-  src,
-  className,
-}: {
-  label: string;
-  src: string;
-  className: string;
-}) {
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      className={`block shrink-0 bg-current ${className}`}
-      style={{
-        WebkitMaskImage: `url(${src})`,
-        maskImage: `url(${src})`,
-        WebkitMaskSize: 'contain',
-        maskSize: 'contain',
-        WebkitMaskRepeat: 'no-repeat',
-        maskRepeat: 'no-repeat',
-        WebkitMaskPosition: 'left center',
-        maskPosition: 'left center',
-      }}
-    />
-  );
 }
