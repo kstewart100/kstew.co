@@ -37,7 +37,8 @@
         overflow: hidden;
         overscroll-behavior: none;
       }
-      html.trail-intro-lock [data-intro-k-target] {
+      /* Desktop hides the nav K until the fly lands; mobile keeps it under the curtain. */
+      html.trail-intro-lock:not(.trail-intro-mobile) [data-intro-k-target] {
         opacity: 0 !important;
         transition: none !important;
       }
