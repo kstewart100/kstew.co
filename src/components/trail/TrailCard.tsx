@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  animate,
   motion,
   useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
   useTransform,
   type MotionValue,
 } from 'framer-motion';
@@ -22,10 +25,15 @@ const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
 const ELEV_SHADOW_HOVER =
   'hover:-translate-y-0.5 hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]';
 
+/** Same ease + settle as trip placards (story-point cards on the spine). */
+const PLACARD_EASE = [0.23, 1, 0.32, 1] as const;
+const FILL_FADE_IN = { duration: 0.9, ease: PLACARD_EASE };
+const FILL_FADE_OUT = { duration: 0.75, ease: PLACARD_EASE };
+
 /**
  * A card beside the Milford spine. Starts cobalt; a paper copy sits over it.
- * Fill is binary and instant: tip on the card (or hover/focus) → full paper +
- * outline; otherwise empty. No directional wipe or partial scrub states.
+ * Fill is binary (tip / hover / focus → paper + outline), with a placard-matched
+ * opacity + scale settle instead of a hard cut. No directional wipe or scrub.
  *
  * Type and padding use container query units so they scale with the artboard-sized box
  * (675×375 in Figma) instead of overflowing at narrower viewports.
@@ -38,6 +46,10 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
       : true,
   );
   const hoverBoost = useMotionValue(0);
+  const overlayOpacity = useMotionValue(0);
+  const overlayScale = useMotionValue(0.985);
+  const outlineOpacity = useMotionValue(0);
+  const reduceMotion = useReducedMotion();
   const { ref: outlineRef, halves: border } = useCardOutline();
 
   useEffect(() => {
@@ -56,16 +68,31 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
     hoverBoost.set(active ? 1 : 0);
   }, [active, fineHover, hoverBoost]);
 
-  // Scroll + hover are all-or-nothing snaps — no directional fill animation.
+  // Scroll + hover latch all-or-nothing; opacity eases the visible handoff.
   const scrollLatch = useTransform(fill, (f): number => (f > 0 ? 1 : 0));
   const visualFill = useTransform(
     [scrollLatch, hoverBoost],
     ([scroll, hover]: number[]) => Math.max(scroll, hover),
   );
-  const clipPath = useTransform(visualFill, (f) =>
-    f > 0 ? 'inset(0 0 0% 0)' : 'inset(0 0 100% 0)',
-  );
-  const strokeOffset = useTransform(visualFill, (f) => (f > 0 ? 0 : 1));
+
+  useEffect(() => {
+    const on = visualFill.get() > 0;
+    overlayOpacity.set(on ? 1 : 0);
+    overlayScale.set(on ? 1 : 0.985);
+    outlineOpacity.set(on ? 1 : 0);
+  }, [visualFill, overlayOpacity, overlayScale, outlineOpacity]);
+
+  useMotionValueEvent(visualFill, 'change', (v) => {
+    const on = v > 0;
+    const transition = reduceMotion
+      ? { duration: 0 }
+      : on
+        ? FILL_FADE_IN
+        : FILL_FADE_OUT;
+    void animate(overlayOpacity, on ? 1 : 0, transition);
+    void animate(overlayScale, on ? 1 : 0.985, transition);
+    void animate(outlineOpacity, on ? 1 : 0, transition);
+  });
 
   const isAbout = card.kind === 'about';
 
@@ -84,14 +111,15 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
       </div>
       <motion.div
         aria-hidden="true"
-        style={{ clipPath }}
-        className={`${BASE} absolute inset-0 border-transparent bg-paper text-cobalt`}
+        style={{ opacity: overlayOpacity, scale: overlayScale }}
+        className={`${BASE} pointer-events-none absolute inset-0 origin-center border-transparent bg-paper text-cobalt`}
       >
         <CardContent card={card} inverted />
       </motion.div>
-      <svg
+      <motion.svg
         ref={outlineRef}
         aria-hidden="true"
+        style={{ opacity: outlineOpacity }}
         className={`pointer-events-none absolute inset-0 h-full w-full overflow-visible text-cobalt transition-colors duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
           isAbout
             ? ''
@@ -100,19 +128,16 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
         fill="none"
       >
         {(border ? [border.left, border.right] : []).map((d, i) => (
-          <motion.path
+          <path
             key={i}
             d={d}
             stroke="currentColor"
             strokeWidth={CARD_BORDER + 1}
             strokeLinecap="round"
             strokeLinejoin="round"
-            pathLength={1}
-            strokeDasharray="1 1"
-            style={{ strokeDashoffset: strokeOffset }}
           />
         ))}
-      </svg>
+      </motion.svg>
     </>
   );
 

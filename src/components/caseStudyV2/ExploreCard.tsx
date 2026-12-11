@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  animate,
   motion,
   useMotionValue,
-  useTransform,
+  useMotionValueEvent,
+  useReducedMotion,
 } from 'framer-motion';
 
 const MotionLink = motion.create(Link);
@@ -29,12 +31,17 @@ const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
 const ELEV_SHADOW_HOVER =
   'hover:-translate-y-0.5 hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]';
 
+/** Same ease + settle as trip placards / TrailCard fill. */
+const PLACARD_EASE = [0.23, 1, 0.32, 1] as const;
+const FILL_FADE_IN = { duration: 0.9, ease: PLACARD_EASE };
+const FILL_FADE_OUT = { duration: 0.75, ease: PLACARD_EASE };
+
 const BASE =
   'flex w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[6cqi]';
 
 /**
  * TrailCard-matched placard for “Keep exploring”.
- * Same cobalt → paper snap as the homepage; hover/focus stands in for the
+ * Same cobalt → paper fade as the homepage; hover/focus stands in for the
  * scroll tip so the interaction language stays consistent off the trail.
  */
 export function ExploreCard({
@@ -52,6 +59,11 @@ export function ExploreCard({
       : true,
   );
   const fill = useMotionValue(fineHover ? 0 : 1);
+  const overlayOpacity = useMotionValue(fineHover ? 0 : 1);
+  const overlayScale = useMotionValue(fineHover ? 0.985 : 1);
+  const outlineOpacity = useMotionValue(fineHover ? 0 : 1);
+  const reduceMotion = useReducedMotion();
+  const { ref: outlineRef, halves } = useCardOutline();
 
   useEffect(() => {
     const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -69,11 +81,17 @@ export function ExploreCard({
     fill.set(active ? 1 : 0);
   }, [active, fineHover, fill]);
 
-  const clipPath = useTransform(fill, (f) =>
-    f > 0 ? 'inset(0 0 0% 0)' : 'inset(0 0 100% 0)',
-  );
-  const strokeOffset = useTransform(fill, (f) => (f > 0 ? 0 : 1));
-  const { ref: outlineRef, halves } = useCardOutline();
+  useMotionValueEvent(fill, 'change', (v) => {
+    const on = v > 0;
+    const transition = reduceMotion
+      ? { duration: 0 }
+      : on
+        ? FILL_FADE_IN
+        : FILL_FADE_OUT;
+    void animate(overlayOpacity, on ? 1 : 0, transition);
+    void animate(overlayScale, on ? 1 : 0.985, transition);
+    void animate(outlineOpacity, on ? 1 : 0, transition);
+  });
 
   // No fixed aspect — long titles must grow the card. flex-1 + overflow-hidden
   // would zero the automatic min-height and crush the wordmark into the title.
@@ -99,8 +117,8 @@ export function ExploreCard({
       </div>
       <motion.div
         aria-hidden="true"
-        style={{ clipPath }}
-        className={`${BASE} absolute inset-0 border-transparent bg-paper text-cobalt`}
+        style={{ opacity: overlayOpacity, scale: overlayScale }}
+        className={`${BASE} pointer-events-none absolute inset-0 origin-center border-transparent bg-paper text-cobalt`}
       >
         <CardContent
           logo={logo}
@@ -110,26 +128,24 @@ export function ExploreCard({
           inverted
         />
       </motion.div>
-      <svg
+      <motion.svg
         ref={outlineRef}
         aria-hidden="true"
+        style={{ opacity: outlineOpacity }}
         className="pointer-events-none absolute inset-0 h-full w-full overflow-visible text-cobalt transition-colors duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:text-cobalt-bright group-focus-visible:text-cobalt-bright"
         fill="none"
       >
         {(halves ? [halves.left, halves.right] : []).map((d, i) => (
-          <motion.path
+          <path
             key={i}
             d={d}
             stroke="currentColor"
             strokeWidth={CARD_BORDER + 1}
             strokeLinecap="round"
             strokeLinejoin="round"
-            pathLength={1}
-            strokeDasharray="1 1"
-            style={{ strokeDashoffset: strokeOffset }}
           />
         ))}
-      </svg>
+      </motion.svg>
     </MotionLink>
   );
 }
