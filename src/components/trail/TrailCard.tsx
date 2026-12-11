@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  animate,
   motion,
   useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
   useTransform,
   type MotionValue,
 } from 'framer-motion';
@@ -13,19 +16,27 @@ import { CARD_BORDER, useCardOutline } from './cardOutline';
 import { SectionIcon, sectionIdForCard } from './sectionIcons';
 import { TRAIL_ICON_PX } from './TripIcon';
 
-/** Soft elev: blur = 2× Y; opacity softens as the surface rises. */
+/** Soft elev on the paper fill only — cobalt rest state stays flat (no drop shadow). */
 const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
 /**
- * Hover steps one elev level. Translate snaps (no transform transition) so text
- * never re-rasters through fractional pixels; shadow eases for the soft lift.
+ * Hover steps one elev level once filled. Translate snaps (no transform
+ * transition) so text never re-rasters; shell eases the shadow.
  */
 const ELEV_SHADOW_HOVER =
-  'hover:-translate-y-0.5 hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]';
+  'hover:-translate-y-0.5 hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)]';
+
+/** Matches the map-key rail: opacity-only, 300ms, same ease. */
+const KEY_FADE = {
+  duration: 0.3,
+  ease: [0.23, 1, 0.32, 1] as const,
+};
+const KEY_FADE_CSS =
+  'transition-[box-shadow] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]';
 
 /**
  * A card beside the Milford spine. Starts cobalt; a paper copy sits over it.
- * Fill is binary and instant: tip on the card (or hover/focus) → full paper +
- * outline; otherwise empty. No directional wipe or partial scrub states.
+ * Fill is binary (tip / hover / focus → paper + outline), with a map-key-matched
+ * opacity fade instead of a hard cut. No directional wipe or scrub.
  *
  * Type and padding use container query units so they scale with the artboard-sized box
  * (675×375 in Figma) instead of overflowing at narrower viewports.
@@ -38,6 +49,10 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
       : true,
   );
   const hoverBoost = useMotionValue(0);
+  const overlayOpacity = useMotionValue(0);
+  const outlineOpacity = useMotionValue(0);
+  const [elevated, setElevated] = useState(false);
+  const reduceMotion = useReducedMotion();
   const { ref: outlineRef, halves: border } = useCardOutline();
 
   useEffect(() => {
@@ -56,16 +71,29 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
     hoverBoost.set(active ? 1 : 0);
   }, [active, fineHover, hoverBoost]);
 
-  // Scroll + hover are all-or-nothing snaps — no directional fill animation.
+  // Scroll + hover latch all-or-nothing; opacity eases the visible handoff.
   const scrollLatch = useTransform(fill, (f): number => (f > 0 ? 1 : 0));
   const visualFill = useTransform(
     [scrollLatch, hoverBoost],
     ([scroll, hover]: number[]) => Math.max(scroll, hover),
   );
-  const clipPath = useTransform(visualFill, (f) =>
-    f > 0 ? 'inset(0 0 0% 0)' : 'inset(0 0 100% 0)',
-  );
-  const strokeOffset = useTransform(visualFill, (f) => (f > 0 ? 0 : 1));
+
+  useEffect(() => {
+    const on = visualFill.get() > 0;
+    const target = on ? 1 : 0;
+    overlayOpacity.set(target);
+    outlineOpacity.set(target);
+    setElevated(on);
+  }, [visualFill, overlayOpacity, outlineOpacity]);
+
+  useMotionValueEvent(visualFill, 'change', (v) => {
+    const on = v > 0;
+    const target = on ? 1 : 0;
+    const transition = reduceMotion ? { duration: 0 } : KEY_FADE;
+    void animate(overlayOpacity, target, transition);
+    void animate(outlineOpacity, target, transition);
+    setElevated(on);
+  });
 
   const isAbout = card.kind === 'about';
 
@@ -84,14 +112,15 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
       </div>
       <motion.div
         aria-hidden="true"
-        style={{ clipPath }}
-        className={`${BASE} absolute inset-0 border-transparent bg-paper text-cobalt`}
+        style={{ opacity: overlayOpacity }}
+        className={`${BASE} pointer-events-none absolute inset-0 border-transparent bg-paper text-cobalt`}
       >
         <CardContent card={card} inverted />
       </motion.div>
-      <svg
+      <motion.svg
         ref={outlineRef}
         aria-hidden="true"
+        style={{ opacity: outlineOpacity }}
         className={`pointer-events-none absolute inset-0 h-full w-full overflow-visible text-cobalt transition-colors duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
           isAbout
             ? ''
@@ -100,19 +129,16 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
         fill="none"
       >
         {(border ? [border.left, border.right] : []).map((d, i) => (
-          <motion.path
+          <path
             key={i}
             d={d}
             stroke="currentColor"
-            strokeWidth={CARD_BORDER + 1}
+            strokeWidth={CARD_BORDER}
             strokeLinecap="round"
             strokeLinejoin="round"
-            pathLength={1}
-            strokeDasharray="1 1"
-            style={{ strokeDashoffset: strokeOffset }}
           />
         ))}
-      </svg>
+      </motion.svg>
     </>
   );
 
@@ -120,8 +146,10 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
   // Never pair flex-1 with overflow-hidden on the fill layer — that zeros min-height
   // and collapses every card to the same short box (title into icon/CTA).
   // About is static copy (no link) — skip lift + wake hover; scroll fill still applies.
-  const shellClass = `group [container-type:inline-size] relative flex min-h-full w-full flex-1 flex-col rounded-[3.11cqi] ${ELEV_SHADOW} ${
-    isAbout ? '' : ELEV_SHADOW_HOVER
+  const shellClass = `group [container-type:inline-size] relative flex min-h-full w-full flex-1 flex-col rounded-[3.11cqi] ${KEY_FADE_CSS} ${
+    elevated ? ELEV_SHADOW : 'shadow-none'
+  } ${
+    isAbout || !elevated ? '' : ELEV_SHADOW_HOVER
   } outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper`;
 
   if (isAbout || !card.href) {
@@ -158,10 +186,10 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
 /**
  * Outer padding ≥ inner gap (both 6cqi). Logo + title (or about body) stay top;
  * section icon sits on the bottom edge — above the CTA when there is one.
- * Radius 21/675 ≈ 3.11cqi. Border stays 4px like Figma.
+ * Radius 21/675 ≈ 3.11cqi. Border matches the hike stroke (6px).
  */
 const BASE =
-  'flex min-h-full w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[6cqi]';
+  'flex min-h-full w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[6px] p-[6cqi]';
 
 function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolean }) {
   // Fill overlay is aria-hidden; keep it non-semantic so headings aren't duplicated.

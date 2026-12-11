@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 /** Design-size card width (artboard units) — corner radius is 21/675 of the laid-out width. */
 const CARD_W = 675;
 const CORNER_R = 21;
-export const CARD_BORDER = 4;
+/** Matches the hiked spine stroke (`HIKE_STROKE` in Trail / HikeMap). */
+export const CARD_BORDER = 6;
 
 /**
  * Cobalt outline halves for a card, drawn in real px from the measured box so the
@@ -38,8 +39,8 @@ export function useCardOutline() {
 /**
  * Two border halves from the top-edge midpoint to the bottom-edge midpoint
  * (left via top-left/left/bottom-left; right via top-right/right/bottom-right).
- * Stroke (CARD_BORDER + 1 px) is centered CARD_BORDER/2 in, so its outer edge
- * sits just past the card edge.
+ * Stroke (CARD_BORDER px) is centered CARD_BORDER/2 in, so its outer edge
+ * sits on the card edge.
  */
 function cardBorderHalves(w: number, h: number): { left: string; right: string } {
   const i = CARD_BORDER / 2;

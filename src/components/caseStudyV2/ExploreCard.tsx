@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  animate,
   motion,
   useMotionValue,
-  useTransform,
+  useMotionValueEvent,
+  useReducedMotion,
 } from 'framer-motion';
 
 const MotionLink = motion.create(Link);
@@ -24,17 +26,26 @@ export type ExploreCardProps = {
   className?: string;
 };
 
+/** Soft elev on the paper fill only — cobalt rest state stays flat. */
 const ELEV_SHADOW = 'shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';
-/** Snap lift + eased shadow (matches TrailCard; no transform transition). */
+/** Snap lift once filled (matches TrailCard; no transform transition). */
 const ELEV_SHADOW_HOVER =
-  'hover:-translate-y-0.5 hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)] transition-[box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]';
+  'hover:-translate-y-0.5 hover:shadow-[0px_14px_28px_rgba(19,27,61,0.18)]';
+
+/** Matches the map-key rail / TrailCard fill: opacity-only, 300ms. */
+const KEY_FADE = {
+  duration: 0.3,
+  ease: [0.23, 1, 0.32, 1] as const,
+};
+const KEY_FADE_CSS =
+  'transition-[box-shadow] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]';
 
 const BASE =
-  'flex w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[4px] p-[6cqi]';
+  'flex w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[6px] p-[6cqi]';
 
 /**
  * TrailCard-matched placard for “Keep exploring”.
- * Same cobalt → paper snap as the homepage; hover/focus stands in for the
+ * Same cobalt → paper fade as the homepage; hover/focus stands in for the
  * scroll tip so the interaction language stays consistent off the trail.
  */
 export function ExploreCard({
@@ -52,6 +63,11 @@ export function ExploreCard({
       : true,
   );
   const fill = useMotionValue(fineHover ? 0 : 1);
+  const overlayOpacity = useMotionValue(fineHover ? 0 : 1);
+  const outlineOpacity = useMotionValue(fineHover ? 0 : 1);
+  const [elevated, setElevated] = useState(!fineHover);
+  const reduceMotion = useReducedMotion();
+  const { ref: outlineRef, halves } = useCardOutline();
 
   useEffect(() => {
     const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -64,20 +80,26 @@ export function ExploreCard({
     // Touch / coarse pointers: show the filled (paper) rest state — no hover to teach the wake.
     if (!fineHover) {
       fill.set(1);
+      setElevated(true);
       return;
     }
     fill.set(active ? 1 : 0);
   }, [active, fineHover, fill]);
 
-  const clipPath = useTransform(fill, (f) =>
-    f > 0 ? 'inset(0 0 0% 0)' : 'inset(0 0 100% 0)',
-  );
-  const strokeOffset = useTransform(fill, (f) => (f > 0 ? 0 : 1));
-  const { ref: outlineRef, halves } = useCardOutline();
+  useMotionValueEvent(fill, 'change', (v) => {
+    const on = v > 0;
+    const target = on ? 1 : 0;
+    const transition = reduceMotion ? { duration: 0 } : KEY_FADE;
+    void animate(overlayOpacity, target, transition);
+    void animate(outlineOpacity, target, transition);
+    setElevated(on);
+  });
 
   // No fixed aspect — long titles must grow the card. flex-1 + overflow-hidden
   // would zero the automatic min-height and crush the wordmark into the title.
-  const shellClass = `[container-type:inline-size] group relative flex w-full flex-col rounded-[3.11cqi] ${ELEV_SHADOW} ${ELEV_SHADOW_HOVER} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper ${className}`.trim();
+  const shellClass = `[container-type:inline-size] group relative flex w-full flex-col rounded-[3.11cqi] ${KEY_FADE_CSS} ${
+    elevated ? ELEV_SHADOW : 'shadow-none'
+  } ${elevated ? ELEV_SHADOW_HOVER : ''} outline-none focus-visible:ring-4 focus-visible:ring-mist focus-visible:ring-offset-4 focus-visible:ring-offset-paper ${className}`.trim();
 
   return (
     <MotionLink
@@ -99,8 +121,8 @@ export function ExploreCard({
       </div>
       <motion.div
         aria-hidden="true"
-        style={{ clipPath }}
-        className={`${BASE} absolute inset-0 border-transparent bg-paper text-cobalt`}
+        style={{ opacity: overlayOpacity }}
+        className={`${BASE} pointer-events-none absolute inset-0 border-transparent bg-paper text-cobalt`}
       >
         <CardContent
           logo={logo}
@@ -110,26 +132,24 @@ export function ExploreCard({
           inverted
         />
       </motion.div>
-      <svg
+      <motion.svg
         ref={outlineRef}
         aria-hidden="true"
+        style={{ opacity: outlineOpacity }}
         className="pointer-events-none absolute inset-0 h-full w-full overflow-visible text-cobalt transition-colors duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:text-cobalt-bright group-focus-visible:text-cobalt-bright"
         fill="none"
       >
         {(halves ? [halves.left, halves.right] : []).map((d, i) => (
-          <motion.path
+          <path
             key={i}
             d={d}
             stroke="currentColor"
-            strokeWidth={CARD_BORDER + 1}
+            strokeWidth={CARD_BORDER}
             strokeLinecap="round"
             strokeLinejoin="round"
-            pathLength={1}
-            strokeDasharray="1 1"
-            style={{ strokeDashoffset: strokeOffset }}
           />
         ))}
-      </svg>
+      </motion.svg>
     </MotionLink>
   );
 }
