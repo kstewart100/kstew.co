@@ -17,7 +17,7 @@ const TRAIL_CONTACT_OUTLINE =
   'inline-flex items-center whitespace-nowrap rounded-full border border-paper bg-transparent px-6 py-3 text-base font-medium leading-none tracking-[0.02em] text-paper transition-[transform,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-paper hover:bg-paper hover:text-ink active:scale-[0.97]';
 
 const TRAIL_CONTACT_FILLED =
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-paper px-7 py-3.5 text-base font-medium leading-[1.3] text-ink transition-[transform,opacity,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:opacity-90 active:scale-[0.97]';
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-paper px-5 py-2.5 text-sm font-medium leading-[1.3] text-ink transition-[transform,opacity,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:opacity-90 active:scale-[0.97]';
 
 function clamp01(value: number) {
   return Math.min(1, Math.max(0, value));
@@ -79,7 +79,7 @@ export function PillButton({
   external = false,
 }: PillButtonProps) {
   const base =
-    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-7 py-3.5 text-base font-medium leading-[1.3] transition-[transform,opacity,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]';
+    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-medium leading-[1.3] transition-[transform,opacity,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]';
   const tone =
     variant === 'filled'
       ? 'bg-paper text-ink hover:opacity-90'
@@ -175,7 +175,7 @@ type TrailFooterProps = {
   children?: React.ReactNode;
 };
 
-/** Cobalt “Let’s talk.” footer shared by the trail homepage and case studies. */
+/** Cobalt “Let’s get out there.” footer shared by the trail homepage and case studies. */
 export const TrailFooter = React.forwardRef<HTMLElement, TrailFooterProps>(
   function TrailFooter({ className = '', children }, ref) {
     return (
@@ -187,10 +187,10 @@ export const TrailFooter = React.forwardRef<HTMLElement, TrailFooterProps>(
         <div className={`${TRAIL_RAIL} flex flex-col items-start gap-10`}>
           {/* Same optical left hang as `.home-trail__hero-type` so L stems share an edge. */}
           <div className="home-trail__footer-content flex w-full flex-col items-start gap-10">
-            <h2 className="text-[clamp(64px,8vw,120px)] font-semibold leading-[0.95] tracking-[-0.04em]">
-              Let&apos;s talk.
+            <h2 className="text-[clamp(40px,5vw,72px)] font-semibold leading-[0.95] tracking-[-0.04em]">
+              Let&apos;s get out there.
             </h2>
-            <div className="flex flex-wrap gap-4">
+            <div className="flex flex-wrap gap-3">
               <ContactButton
                 email={EMAIL}
                 variant="trail"
@@ -199,8 +199,8 @@ export const TrailFooter = React.forwardRef<HTMLElement, TrailFooterProps>(
               <PillButton href={LINKEDIN_URL} variant="outline" external>
                 LinkedIn
                 <svg
-                  width="18"
-                  height="18"
+                  width="14"
+                  height="14"
                   viewBox="0 0 18 18"
                   fill="none"
                   aria-hidden="true"
