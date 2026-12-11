@@ -97,8 +97,8 @@ const START_LEAVE_DIAMETERS = 0.6;
 /** Fallback hero-edge origin X (artboard) before the path is measured. */
 const HERO_ORIGIN_FALLBACK_X = 720.5;
 
-/** Footer EdgeStroke height (`h-1`); tip parks on its vertical midline. */
-const FOOTER_EDGE_H = 4;
+/** Footer cobalt top stroke height (`h-1.5` / 6px, matches card outline); tip parks on its midline. */
+const FOOTER_EDGE_H = 6;
 
 /**
  * TEMP — live path readout in the sticky pill for placing trip stories.
@@ -862,14 +862,13 @@ export function Trail({ edges }: { edges: Edges }) {
       });
       const cr = c.getBoundingClientRect();
       edges.heroFill.set(clamp01((mid - cr.top) / Math.max(height * 0.35, 1)));
-      const run = (edges.footerRef.current?.offsetHeight ?? 0) - height * 0.5;
-      edges.footerFill.set(
-        run > 24
-          ? clamp01((mid - (cr.bottom - height * 0.15)) / run)
-          : cr.bottom - top <= mid
-            ? 1
-            : 0,
-      );
+      const footerEl = edges.footerRef.current;
+      if (footerEl) {
+        const fr = footerEl.getBoundingClientRect();
+        edges.footerFill.set(cardFillProgress(mid, fr.top, fr.bottom));
+      } else {
+        edges.footerFill.set(0);
+      }
       setDeparted((prev) => (prev ? false : prev));
       setTripReached((prev) => (prev.some(Boolean) ? TRAIL_TRIP_MARKERS.map(() => false) : prev));
       const startEl = edges.startRef.current;
@@ -1055,11 +1054,18 @@ export function Trail({ edges }: { edges: Edges }) {
         : clamp01((best.len - heroCross.current) / HERO_EDGE_RUN),
     );
 
-    const run = (edges.footerRef.current?.offsetHeight ?? 0) - height * 0.5;
-    const endY = (last.y - pathY0) * scale;
-    edges.footerFill.set(
-      run > 24 ? clamp01((targetLocal - endY) / run) : targetLocal >= endY ? 1 : 0,
-    );
+    // Same card-fill model: tip’s farthest-down Y (or parked tip) crossing the
+    // footer top → awaken + edge stroke, matching TrailCard’s latch.
+    const footerElForFill = edges.footerRef.current;
+    if (footerElForFill) {
+      const fr = footerElForFill.getBoundingClientRect();
+      const tipScreenY = crNow.top + localY;
+      edges.footerFill.set(
+        cardFillProgress(Math.max(fillScreenY, tipScreenY), fr.top, fr.bottom),
+      );
+    } else {
+      edges.footerFill.set(0);
+    }
 
     if (DEBUG_PATH_STATIONS) {
       // Tip artboard coords (after footer embed clamp, still report path tip for placement).

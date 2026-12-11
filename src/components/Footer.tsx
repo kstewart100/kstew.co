@@ -49,7 +49,7 @@ export function Footer() {
 
         <div className="flex items-center gap-6 mb-8 text-sm">
           <a
-            href="https://linkedin.com/in/kylestewart100"
+            href="https://www.linkedin.com/in/kstewart100/"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Kyle Stewart on LinkedIn"

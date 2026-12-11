@@ -222,7 +222,7 @@ export function HomeTrail() {
           ref={heroEdgeRef}
           fill={heroFill}
           origin={heroOrigin}
-          className="bottom-0"
+          className="bottom-0 bg-mist/60"
         />
       </header>
 
@@ -244,7 +244,7 @@ export function HomeTrail() {
                     ref={startRef}
                     aria-hidden="true"
                     data-departed="false"
-                    className="home-trail__hero-period relative ml-[0.06em] inline-block box-border border-transparent bg-snow align-baseline data-[departed=true]:border-cobalt data-[departed=true]:bg-paper"
+                    className="home-trail__hero-period relative ml-[0.06em] inline-block bg-snow align-baseline data-[departed=true]:bg-paper"
                   />
                 </span>
               </h1>
@@ -271,7 +271,7 @@ export function HomeTrail() {
         )}
       </section>
 
-      <TrailFooter ref={footerRef}>
+      <TrailFooter ref={footerRef} fill={footerFill}>
         <EdgeStroke fill={footerFill} origin={footerOrigin} className="top-0" />
       </TrailFooter>
     </main>
@@ -291,7 +291,7 @@ const EdgeStroke = React.forwardRef<
     <div
       ref={ref}
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-x-0 h-1 bg-mist/60 ${className}`}
+      className={`pointer-events-none absolute inset-x-0 z-20 h-1 ${className}`}
     >
       <motion.div style={{ scaleX: fill, originX: origin }} className="h-full w-full bg-cobalt" />
     </div>
