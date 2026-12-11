@@ -21,8 +21,8 @@ export type Piece = {
 
 export type CardBox = { left: number; right: number; top: number; bottom: number };
 
-/** Half the card's 4px border, so the route runs down the middle of the outline. */
-const INSET = 2;
+/** Half the card's 6px border, so the route runs down the middle of the outline. */
+const INSET = 3;
 /** The card's 21px corner radius, measured at the middle of the border. */
 const RADIUS = 21 - INSET;
 
