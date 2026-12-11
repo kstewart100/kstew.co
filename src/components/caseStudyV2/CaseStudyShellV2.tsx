@@ -12,7 +12,7 @@ type CaseStudyShellV2Props = {
   children: (bandRef: React.RefObject<HTMLElement | null>) => ReactNode;
 };
 
-/** Shared chrome for case studies — trail nav, paper canvas, Let’s talk footer. */
+/** Shared chrome for case studies — trail nav, paper canvas, Let’s get out there footer. */
 export function CaseStudyShellV2({ children }: CaseStudyShellV2Props) {
   const bandRef = useRef<HTMLElement>(null);
 
