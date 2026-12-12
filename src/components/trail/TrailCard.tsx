@@ -12,7 +12,7 @@ import {
 
 import { CompanyWordmark } from '../CompanyWordmark';
 import type { TrailCardData } from './cards';
-import { CARD_BORDER, useCardOutline } from './cardOutline';
+import { useCardOutline } from './cardOutline';
 import { SectionIcon, sectionIdForCard } from './sectionIcons';
 import { TRAIL_ICON_PX } from './TripIcon';
 
@@ -40,8 +40,19 @@ const KEY_FADE_CSS =
  *
  * Type and padding use container query units so they scale with the artboard-sized box
  * (675×375 in Figma) instead of overflowing at narrower viewports.
+ *
+ * `matchArtboard` — desktop map only. Scales the outline to artboard units so it
+ * matches the hike stroke; omit on mobile where both stay at 6 CSS px.
  */
-export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionValue<number> }) {
+export function TrailCard({
+  card,
+  fill,
+  matchArtboard = false,
+}: {
+  card: TrailCardData;
+  fill: MotionValue<number>;
+  matchArtboard?: boolean;
+}) {
   const [active, setActive] = useState(false);
   const [fineHover, setFineHover] = useState(() =>
     typeof window !== 'undefined'
@@ -53,8 +64,10 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
   const outlineOpacity = useMotionValue(0);
   const [elevated, setElevated] = useState(false);
   const reduceMotion = useReducedMotion();
-  const { ref: outlineRef, halves: border } = useCardOutline();
-
+  const { ref: outlineRef, halves: border, stroke } = useCardOutline(
+    matchArtboard ? { artboardWidth: card.width } : undefined,
+  );
+  const borderStyle = { borderWidth: stroke };
   useEffect(() => {
     const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
     const sync = () => setFineHover(mq.matches);
@@ -106,13 +119,16 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
 
   const layers = (
     <>
-      {/* Transparent CSS border keeps layout; the SVG hike stroke is the only outline. */}
-      <div className={`${BASE} border-transparent bg-cobalt text-paper`}>
+      {/* Transparent CSS border keeps layout; the SVG stroke is the only outline. */}
+      <div
+        className={`${BASE} border-transparent bg-cobalt text-paper`}
+        style={borderStyle}
+      >
         <CardContent card={card} inverted={false} />
       </div>
       <motion.div
         aria-hidden="true"
-        style={{ opacity: overlayOpacity }}
+        style={{ opacity: overlayOpacity, ...borderStyle }}
         className={`${BASE} pointer-events-none absolute inset-0 border-transparent bg-paper text-cobalt`}
       >
         <CardContent card={card} inverted />
@@ -133,7 +149,7 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
             key={i}
             d={d}
             stroke="currentColor"
-            strokeWidth={CARD_BORDER}
+            strokeWidth={stroke}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -141,7 +157,6 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
       </motion.svg>
     </>
   );
-
   // min-h-full + flex-1: desktop fills the artboard floor; mobile sizes to copy.
   // Never pair flex-1 with overflow-hidden on the fill layer — that zeros min-height
   // and collapses every card to the same short box (title into icon/CTA).
@@ -186,23 +201,22 @@ export function TrailCard({ card, fill }: { card: TrailCardData; fill: MotionVal
 /**
  * Outer padding ≥ inner gap (both 6cqi). Logo + title (or about body) stay top;
  * section icon sits on the bottom edge — above the CTA when there is one.
- * Radius 21/675 ≈ 3.11cqi. Border matches the hike stroke (6px).
+ * Radius 21/675 ≈ 3.11cqi. Border width is set inline to match the hike stroke.
  */
 const BASE =
-  'flex min-h-full w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[6px] p-[6cqi]';
-
+  'flex min-h-full w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-solid p-[6cqi]';
 function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolean }) {
   // Fill overlay is aria-hidden; keep it non-semantic so headings aren't duplicated.
   const Title = inverted ? 'p' : 'h2';
   const section = sectionIdForCard(card);
 
   if (card.kind === 'about') {
-    // 2.67cqi = 18px at 675 — keep the icon in artboard units so it doesn’t eat the bottom gap.
+    // Same 18px glyph as the scrollspy — don’t scale with cqi or it reads smaller than the rail.
     return (
       <div className="flex flex-col gap-[2.4cqi]">
         <SectionIcon
           section={section}
-          className="size-[2.67cqi]"
+          className="size-[18px]"
           size={TRAIL_ICON_PX}
           stroke={1.75}
         />

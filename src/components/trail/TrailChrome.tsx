@@ -258,12 +258,12 @@ export const TrailFooter = React.forwardRef<HTMLElement, TrailFooterProps>(
         ) : null}
         {/* Edge stroke stays a direct child so `top-0` still meets the footer seam. */}
         {children}
-        {/* Cobalt top stroke — same fade as the card outline once the tip hits. */}
+        {/* Cobalt top stroke — same weight/fade as the card outline once the tip hits. */}
         {fill ? (
           <motion.div
             aria-hidden="true"
             style={{ opacity: paperOpacity }}
-            className="pointer-events-none absolute inset-x-0 top-0 z-30 h-1.5 bg-cobalt"
+            className="home-trail__edge-stroke pointer-events-none absolute inset-x-0 top-0 z-30 bg-cobalt"
           />
         ) : null}
         <div

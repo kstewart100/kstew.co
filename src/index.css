@@ -291,6 +291,20 @@ body {
   box-shadow: none;
 }
 
+/*
+ * Hero bottom / footer top edge strokes — match hike + card outline weight.
+ * Mobile: 6px (unscaled spine). Desktop: artboard 6u × trail width / 1939.2.
+ * Override via --trail-edge-stroke when set (HomeTrail).
+ */
+.home-trail__edge-stroke {
+  height: 6px;
+}
+@media (min-width: 768px) {
+  .home-trail__edge-stroke {
+    height: var(--trail-edge-stroke, calc(min(100vw, 1920px) * 6 / 1939.2));
+  }
+}
+
 /* Align nav / hero copy with the first trail card (artboard left inset). */
 .home-trail__rail {
   padding-left: 1.5rem;

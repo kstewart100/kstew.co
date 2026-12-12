@@ -11,7 +11,7 @@ import {
 const MotionLink = motion.create(Link);
 
 import { CompanyWordmark } from '../CompanyWordmark';
-import { CARD_BORDER, useCardOutline } from '../trail/cardOutline';
+import { useCardOutline } from '../trail/cardOutline';
 import { SectionIcon } from '../trail/sectionIcons';
 import { TRAIL_ICON_PX } from '../trail/TripIcon';
 import type { TrailSectionId } from '../trail/TrailScrollSpy';
@@ -41,7 +41,7 @@ const KEY_FADE_CSS =
   'transition-[box-shadow] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]';
 
 const BASE =
-  'flex w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-[6px] p-[6cqi]';
+  'flex w-full flex-col justify-between gap-[6cqi] overflow-hidden rounded-[3.11cqi] border-solid p-[6cqi]';
 
 /**
  * TrailCard-matched placard for “Keep exploring”.
@@ -67,7 +67,8 @@ export function ExploreCard({
   const outlineOpacity = useMotionValue(fineHover ? 0 : 1);
   const [elevated, setElevated] = useState(!fineHover);
   const reduceMotion = useReducedMotion();
-  const { ref: outlineRef, halves } = useCardOutline();
+  const { ref: outlineRef, halves, stroke } = useCardOutline();
+  const borderStyle = { borderWidth: stroke };
 
   useEffect(() => {
     const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -110,7 +111,10 @@ export function ExploreCard({
       onFocus={() => setActive(true)}
       onBlur={() => setActive(false)}
     >
-      <div className={`${BASE} border-transparent bg-cobalt text-paper`}>
+      <div
+        className={`${BASE} border-transparent bg-cobalt text-paper`}
+        style={borderStyle}
+      >
         <CardContent
           logo={logo}
           title={title}
@@ -121,7 +125,7 @@ export function ExploreCard({
       </div>
       <motion.div
         aria-hidden="true"
-        style={{ opacity: overlayOpacity }}
+        style={{ opacity: overlayOpacity, ...borderStyle }}
         className={`${BASE} pointer-events-none absolute inset-0 border-transparent bg-paper text-cobalt`}
       >
         <CardContent
@@ -144,7 +148,7 @@ export function ExploreCard({
             key={i}
             d={d}
             stroke="currentColor"
-            strokeWidth={CARD_BORDER}
+            strokeWidth={stroke}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
