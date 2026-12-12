@@ -99,7 +99,7 @@ export function ToolsAndExperiments() {
 
           <CaseStudyColumn>
             <p className={body}>
-              These are four tools I designed and built to explore what these
+              These are four projects I designed and built to explore what these
               new tools can actually do. Building them is how I follow my
               curiosity and find out what I love doing. All four follow the same
               rules: facts first, sources named, and the decision left to me.
