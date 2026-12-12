@@ -7,6 +7,7 @@ import {
   FirstLoadIntro,
   shouldDeferTrailForIntro,
 } from '../components/trail/FirstLoadIntro';
+import { EDGE_STROKE_H_CSS } from '../components/trail/cardOutline';
 import { ARTBOARD_W, TRAIL_CROP_Y_MIN } from '../components/trail/pathData';
 import { Trail, type Edges } from '../components/trail/Trail';
 import { TrailFooter, TrailNav, TRAIL_RAIL } from '../components/trail/TrailChrome';
@@ -124,6 +125,7 @@ export function HomeTrail() {
         {
           '--trail-inline': TRAIL_INLINE_PAD,
           '--hero-copy-top': HERO_COPY_TOP,
+          '--trail-edge-stroke': EDGE_STROKE_H_CSS,
         } as React.CSSProperties
       }
     >
@@ -291,7 +293,7 @@ const EdgeStroke = React.forwardRef<
     <div
       ref={ref}
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-x-0 z-20 h-1 ${className}`}
+      className={`home-trail__edge-stroke pointer-events-none absolute inset-x-0 z-20 ${className}`}
     >
       <motion.div style={{ scaleX: fill, originX: origin }} className="h-full w-full bg-cobalt" />
     </div>

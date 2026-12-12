@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 
 import { SectionIcon } from './sectionIcons';
-import { TripIcon } from './TripIcon';
+import { TRAIL_ICON_PX, TripIcon } from './TripIcon';
 import type { TripIconName } from './trips';
 import { useScrollTick } from './useScrollTick';
 
@@ -122,7 +122,7 @@ export function TrailScrollSpy({ rootRef }: Props) {
                 history.replaceState(null, '', `#${section.id}`);
               }}
             >
-              <SectionIcon section={section.id} size={18} stroke={1.75} />
+              <SectionIcon section={section.id} size={TRAIL_ICON_PX} stroke={1.75} />
               {section.label}
             </a>
           );

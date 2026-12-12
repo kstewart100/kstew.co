@@ -97,8 +97,8 @@ const START_LEAVE_DIAMETERS = 0.6;
 /** Fallback hero-edge origin X (artboard) before the path is measured. */
 const HERO_ORIGIN_FALLBACK_X = 720.5;
 
-/** Footer cobalt top stroke height (`h-1.5` / 6px, matches card outline); tip parks on its midline. */
-const FOOTER_EDGE_H = 6;
+/** Footer edge stroke in artboard units — screen px = this × scaleRef (matches hike / cards). */
+const FOOTER_EDGE_ART = 6;
 
 /**
  * TEMP — live path readout in the sticky pill for placing trip stories.
@@ -645,7 +645,7 @@ export function Trail({ edges }: { edges: Edges }) {
       const to = {
         x: width * 0.5,
         y: footerRect
-          ? footerRect.top + FOOTER_EDGE_H / 2 - cr.top
+          ? footerRect.top + (FOOTER_EDGE_ART * scaleRef.current) / 2 - cr.top
           : cr.height + 48,
       };
 
@@ -973,7 +973,8 @@ export function Trail({ edges }: { edges: Edges }) {
     // Park the tip halfway into the footer top edge stroke once the path meets it.
     const footerEl = edges.footerRef.current;
     if (footerEl) {
-      const embedY = footerEl.getBoundingClientRect().top + FOOTER_EDGE_H / 2 - crNow.top;
+      const footerEdgeH = FOOTER_EDGE_ART * scale;
+      const embedY = footerEl.getBoundingClientRect().top + footerEdgeH / 2 - crNow.top;
       if (localY >= embedY || best.len >= total) {
         localY = embedY;
         if (path) {
@@ -1215,7 +1216,7 @@ export function Trail({ edges }: { edges: Edges }) {
                   scrollMarginTop: sectionId ? 88 : undefined,
                 }}
               >
-                <TrailCard card={card} fill={fills[i]} />
+                <TrailCard card={card} fill={fills[i]} matchArtboard />
               </div>
             );
           })}
