@@ -239,9 +239,9 @@ export function HomeTrail() {
             {/* Optical hang: L stem (not glyph box) shares the logo / first-card edge. */}
             <div className="home-trail__hero-type relative max-w-full md:max-w-[min(54rem,64vw)]">
               <h1 className="home-trail__hero-headline text-snow">
-                <span className="block whitespace-nowrap">Lead with</span>
+                <span className="block whitespace-nowrap">Let&apos;s make</span>
                 <span className="block whitespace-nowrap home-trail__hero-headline-line2">
-                  the story
+                  paths clear
                   <span
                     ref={startRef}
                     aria-hidden="true"
@@ -250,9 +250,10 @@ export function HomeTrail() {
                   />
                 </span>
               </h1>
-              <p className="home-trail__hero-subcopy mt-5 max-w-[30rem] font-mono font-medium text-snow text-pretty md:mt-6">
-                Let&apos;s guide people with a narrative,
-                making the path forward clear.
+              <p className="home-trail__hero-subcopy mt-5 max-w-[52rem] font-mono font-medium text-snow text-balance md:mt-6">
+                For 10+ years, I&apos;ve worked with teams of every size to turn
+                complex problems into stories that help people take their next
+                step.
               </p>
               {/* Bend under the copy so the lead-in clears the supporting line. */}
               <span

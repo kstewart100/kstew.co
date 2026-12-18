@@ -2,7 +2,6 @@ import {
   IconBackpack,
   IconCampfire,
   IconMap,
-  IconShoe,
   type Icon,
   type IconProps,
 } from '@tabler/icons-react';
@@ -10,16 +9,13 @@ import {
 import type { TrailSectionId } from './TrailScrollSpy';
 import type { TrailCardData } from './cards';
 
-/** Tabler outdoor set — Boot → Shoe (no boot glyph in Tabler). */
 export const SECTION_ICONS: Record<TrailSectionId, Icon> = {
   work: IconBackpack,
-  about: IconShoe,
   'side-projects': IconMap,
   community: IconCampfire,
 };
 
 export function sectionIdForCard(card: TrailCardData): TrailSectionId {
-  if (card.id === 'about') return 'about';
   if (card.id === 'side') return 'side-projects';
   if (card.id === 'community') return 'community';
   return 'work';
