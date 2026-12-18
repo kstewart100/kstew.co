@@ -1,32 +1,20 @@
 import React, { useState } from 'react';
 
 import { SectionIcon } from './sectionIcons';
-import { TRAIL_ICON_PX, TripIcon } from './TripIcon';
-import type { TripIconName } from './trips';
+import { TRAIL_ICON_PX } from './TripIcon';
 import { useScrollTick } from './useScrollTick';
 
 export const TRAIL_SECTIONS = [
   { id: 'work', label: 'Work' },
-  { id: 'about', label: 'About' },
   { id: 'side-projects', label: 'Side projects' },
   { id: 'community', label: 'Community' },
 ] as const;
-
-/** Trip-marker icons explained in the scrollspy key. */
-const TRAIL_KEY: ReadonlyArray<{ icon: TripIconName; label: string }> = [
-  { icon: 'trail-sign', label: 'Trailhead' },
-  { icon: 'hut', label: 'Hut' },
-  { icon: 'boat', label: 'Boat' },
-  { icon: 'mountain', label: 'Pass' },
-  { icon: 'waterfall', label: 'Waterfall' },
-];
 
 export type TrailSectionId = (typeof TRAIL_SECTIONS)[number]['id'];
 
 /** Card ids that start a scrollspy section (Work spans every case-study card). */
 export const TRAIL_SECTION_CARD_IDS: Record<string, TrailSectionId> = {
   'measurement-setup': 'work',
-  about: 'about',
   side: 'side-projects',
   community: 'community',
 };
@@ -46,10 +34,7 @@ type Props = {
   rootRef: React.RefObject<HTMLElement | null>;
 };
 
-/**
- * Fixed left-rail for the trail homepage — section scrollspy plus a key for
- * trip-marker icons (huts, boats, mountain passes, waterfalls).
- */
+/** Fixed left-rail section scrollspy for the trail homepage. */
 export function TrailScrollSpy({ rootRef }: Props) {
   const [active, setActive] = useState<TrailSectionId | null>(null);
   const [visible, setVisible] = useState(false);
@@ -128,21 +113,6 @@ export function TrailScrollSpy({ rootRef }: Props) {
           );
         })}
       </nav>
-
-      <ul
-        aria-label="Map key"
-        className="flex flex-col gap-2.5 border-t border-ink/10 pt-4 text-cobalt"
-      >
-        {TRAIL_KEY.map((item) => (
-          <li
-            key={item.icon}
-            className="flex items-center gap-2.5 text-[13px] font-medium leading-none tracking-[-0.01em]"
-          >
-            <TripIcon name={item.icon} />
-            {item.label}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

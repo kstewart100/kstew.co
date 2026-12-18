@@ -26,7 +26,11 @@ const EASE_MOBILE_LIFT = [0.45, 0.05, 0.2, 1] as const;
 const EASE_WASH = [0.22, 1, 0.36, 1] as const;
 
 const MOBILE_MQ = '(max-width: 767px)';
-const TYPE_LINE = 'Kyle Stewart Senior Content Designer';
+const NAME_TEXT = 'Kyle Stewart';
+const ROLE_TEXT = 'Senior Content Designer';
+const TYPE_LINE = `${NAME_TEXT} ${ROLE_TEXT}`;
+/** Ratio of intro type size (1.05rem) to header title size (1rem). */
+const TITLE_FLY_SCALE = 1.05;
 /** Brief beat on the coin before the first character. */
 const TYPE_AT_MS = 100;
 /** Per-character pace (~1.8s for the full line). */
@@ -40,6 +44,14 @@ const TYPE_SLOT_CLASS =
 type IntroPhase = 'idle' | 'play' | 'handoff' | 'lift' | 'done';
 
 type FlyRect = { left: number; top: number; size: number };
+type BoxRect = { left: number; top: number; width: number; height: number };
+type TitleFlyRects = {
+  nameFrom: BoxRect;
+  nameTo: BoxRect;
+  roleFrom: BoxRect;
+  roleTo: BoxRect;
+  sepTo: BoxRect;
+};
 
 function prefersReducedMotion() {
   return (
@@ -101,6 +113,18 @@ function readRect(el: Element | null): FlyRect | null {
   };
 }
 
+function readBoxRect(el: Element | null): BoxRect | null {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 1 || r.height < 1) return null;
+  return {
+    left: r.left,
+    top: r.top,
+    width: r.width,
+    height: r.height,
+  };
+}
+
 function setMobileIntroClass(on: boolean) {
   document.documentElement.classList.toggle('trail-intro-mobile', on);
 }
@@ -140,12 +164,15 @@ function IntroTypeLine({
   active,
   onDone,
   inverted = false,
+  hide = false,
 }: {
   /** When false (finished / curtain lift), hold the full line — don’t restart. */
   active: boolean;
   onDone: () => void;
   /** Desktop wash: paper type on cobalt so the line stays readable. */
   inverted?: boolean;
+  /** Hidden once FlyingTitle takes over during handoff (keeps slot height). */
+  hide?: boolean;
 }) {
   // ?intro=1 still typewrites even when OS Reduce Motion is on (QA override).
   const reduceMotion = prefersReducedMotion() && !introQuery().force;
@@ -214,8 +241,10 @@ function IntroTypeLine({
   }, [active, reduceMotion]);
 
   // Break after the name once we've typed into the title.
-  const name = 'Kyle Stewart';
-  const splitAt = text.startsWith(name) && text.length > name.length ? name.length : -1;
+  const splitAt =
+    text.startsWith(NAME_TEXT) && text.length > NAME_TEXT.length
+      ? NAME_TEXT.length
+      : -1;
   const first = splitAt >= 0 ? text.slice(0, splitAt) : text;
   const second = splitAt >= 0 ? text.slice(splitAt).trimStart() : '';
 
@@ -223,12 +252,17 @@ function IntroTypeLine({
     <p
       className={`${TYPE_SLOT_CLASS} ${inverted ? 'text-paper' : 'text-cobalt'}`}
       aria-hidden={text.length === 0}
+      style={{ visibility: hide ? 'hidden' : 'visible' }}
     >
-      <span className="font-bold">{first}</span>
+      <span data-intro-name-source="" className="inline-block font-bold">
+        {first}
+      </span>
       {second ? (
         <>
           <br />
-          {second}
+          <span data-intro-role-source="" className="inline-block">
+            {second}
+          </span>
         </>
       ) : null}
     </p>
@@ -282,6 +316,125 @@ function FlyingK({ from, to }: { from: FlyRect; to: FlyRect }) {
   );
 }
 
+const FLY_TITLE_TEXT_CLASS =
+  'pointer-events-none fixed whitespace-nowrap font-heading text-base font-medium leading-[1.3] tracking-[-0.01em] text-paper antialiased';
+
+/**
+ * Fixed-position name + role that FLIP from the stacked center intro into the
+ * single-line header title (desktop ≥ lg), unfolding as the `|` fades in.
+ */
+function FlyingTitle({ rects }: { rects: TitleFlyRects }) {
+  const { nameFrom, nameTo, roleFrom, roleTo, sepTo } = rects;
+  const handSec = HAND_MS / 1000;
+  const roleLagSec = 0.03;
+  const flyTransition = { duration: handSec, ease: EASE_OUT };
+  // Spread horizontally faster while lagging the role's rise slightly so the
+  // two stacked lines never clip each other mid-flight and still land together.
+  const spreadTransition = { duration: handSec * 0.55, ease: EASE_OUT };
+  const nameTransition = {
+    x: spreadTransition,
+    y: flyTransition,
+    scale: flyTransition,
+  };
+  const roleTransition = {
+    x: spreadTransition,
+    y: {
+      delay: roleLagSec,
+      duration: handSec - roleLagSec,
+      ease: EASE_OUT,
+    },
+    scale: flyTransition,
+  };
+
+  const nameDx =
+    nameFrom.left + nameFrom.width / 2 - (nameTo.left + nameTo.width / 2);
+  const nameDy =
+    nameFrom.top + nameFrom.height / 2 - (nameTo.top + nameTo.height / 2);
+
+  const roleDx =
+    roleFrom.left + roleFrom.width / 2 - (roleTo.left + roleTo.width / 2);
+  const roleDy =
+    roleFrom.top + roleFrom.height / 2 - (roleTo.top + roleTo.height / 2);
+
+  return (
+    <>
+      <motion.span
+        aria-hidden="true"
+        className={`${FLY_TITLE_TEXT_CLASS} z-[110]`}
+        initial={{ x: nameDx, y: nameDy, scale: TITLE_FLY_SCALE }}
+        animate={{ x: 0, y: 0, scale: 1 }}
+        transition={nameTransition}
+        style={{
+          left: nameTo.left,
+          top: nameTo.top,
+          width: nameTo.width,
+          height: nameTo.height,
+          transformOrigin: '50% 50%',
+          willChange: 'transform',
+        }}
+      >
+        {/* Cross-fade bold intro weight into medium header weight without a snap. */}
+        <motion.span
+          className="block"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={flyTransition}
+        >
+          {NAME_TEXT}
+        </motion.span>
+        <motion.span
+          className="absolute inset-0 flex items-center justify-center whitespace-nowrap font-bold"
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 0 }}
+          transition={flyTransition}
+        >
+          {NAME_TEXT}
+        </motion.span>
+      </motion.span>
+
+      <motion.span
+        aria-hidden="true"
+        className={`${FLY_TITLE_TEXT_CLASS} z-[110]`}
+        initial={{ opacity: 0, scaleY: 0.4 }}
+        animate={{ opacity: 0.55, scaleY: 1 }}
+        transition={{
+          duration: handSec * 0.6,
+          delay: handSec * 0.4,
+          ease: EASE_OUT,
+        }}
+        style={{
+          left: sepTo.left,
+          top: sepTo.top,
+          width: sepTo.width,
+          height: sepTo.height,
+          transformOrigin: '50% 50%',
+          willChange: 'transform, opacity',
+        }}
+      >
+        |
+      </motion.span>
+
+      <motion.span
+        aria-hidden="true"
+        className={`${FLY_TITLE_TEXT_CLASS} z-[110]`}
+        initial={{ x: roleDx, y: roleDy, scale: TITLE_FLY_SCALE }}
+        animate={{ x: 0, y: 0, scale: 1 }}
+        transition={roleTransition}
+        style={{
+          left: roleTo.left,
+          top: roleTo.top,
+          width: roleTo.width,
+          height: roleTo.height,
+          transformOrigin: '50% 50%',
+          willChange: 'transform',
+        }}
+      >
+        {ROLE_TEXT}
+      </motion.span>
+    </>
+  );
+}
+
 type FirstLoadIntroProps = {
   onComplete?: () => void;
   /**
@@ -328,6 +481,7 @@ export function FirstLoadIntro({
   });
   const [flyFrom, setFlyFrom] = useState<FlyRect | null>(null);
   const [flyTo, setFlyTo] = useState<FlyRect | null>(null);
+  const [titleFly, setTitleFly] = useState<TitleFlyRects | null>(null);
   /** Skip-path / reduced-motion: no typewriter wait. ?intro=1 still types. */
   const [typed, setTyped] = useState(() => {
     if (!fullIntro) return true;
@@ -459,6 +613,28 @@ export function FirstLoadIntro({
 
     setFlyFrom(from);
     setFlyTo(to);
+
+    const nameFrom = readBoxRect(
+      document.querySelector('[data-intro-name-source]'),
+    );
+    const nameTo = readBoxRect(
+      document.querySelector('[data-intro-name-target]'),
+    );
+    const roleFrom = readBoxRect(
+      document.querySelector('[data-intro-role-source]'),
+    );
+    const roleTo = readBoxRect(
+      document.querySelector('[data-intro-role-target]'),
+    );
+    const sepTo = readBoxRect(
+      document.querySelector('[data-intro-sep-target]'),
+    );
+
+    if (nameFrom && nameTo && roleFrom && roleTo && sepTo) {
+      setTitleFly({ nameFrom, nameTo, roleFrom, roleTo, sepTo });
+    } else {
+      setTitleFly(null);
+    }
   }, [phase, mobile]);
 
   useEffect(() => {
@@ -500,6 +676,7 @@ export function FirstLoadIntro({
   const handingOff = !mobile && (phase === 'handoff' || phase === 'lift');
   const lifting = phase === 'lift';
   const flying = Boolean(handingOff && flyFrom && flyTo);
+  const titleFlying = Boolean(handingOff && titleFly);
   const liftMs = mobile ? MOBILE_LIFT_MS : LIFT_MS;
   const liftY =
     typeof window !== 'undefined' ? -Math.round(window.innerHeight * 1.12) : '-112vh';
@@ -559,7 +736,9 @@ export function FirstLoadIntro({
                 <motion.div
                   className="mt-6 w-full shrink-0"
                   initial={false}
-                  animate={{ opacity: handingOff || lifting ? 0 : 1 }}
+                  animate={{
+                    opacity: !titleFlying && (handingOff || lifting) ? 0 : 1,
+                  }}
                   transition={{
                     duration: (mobile ? 320 : HAND_MS) / 1000,
                     ease: EASE_OUT,
@@ -570,6 +749,7 @@ export function FirstLoadIntro({
                       active={phase === 'play' && !typed}
                       onDone={onTyped}
                       inverted={!mobile && (washOn || handingOff)}
+                      hide={titleFlying}
                     />
                   ) : (
                     <div
@@ -588,6 +768,9 @@ export function FirstLoadIntro({
 
       {flying && flyFrom && flyTo
         ? createPortal(<FlyingK from={flyFrom} to={flyTo} />, document.body)
+        : null}
+      {titleFlying && titleFly
+        ? createPortal(<FlyingTitle rects={titleFly} />, document.body)
         : null}
     </>
   );

@@ -11,6 +11,7 @@ import {
 } from 'framer-motion';
 
 import { ContactButton } from '../ContactButton';
+import { K_GLYPH_COBALT_URI, K_GLYPH_RECT } from './kGlyph';
 import { TRIP_LABEL_CLASS } from './trips';
 import { useScrollTick } from './useScrollTick';
 
@@ -69,17 +70,7 @@ export function TrailKBadge({
         strokeWidth={ring ? 4 : undefined}
         vectorEffect={ring ? 'non-scaling-stroke' : undefined}
       />
-      <g
-        stroke="#2F48D8"
-        strokeWidth="2.625"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      >
-        <path d="M15.8 10.8v18.3" />
-        <path d="M26.3 13.6l-10.5 8.7" />
-        <path d="M17.3 21l8.5 7.8" />
-      </g>
+      <image href={K_GLYPH_COBALT_URI} {...K_GLYPH_RECT} />
     </svg>
   );
 }
@@ -179,20 +170,40 @@ export function TrailNav({
       className={`home-trail__nav sticky top-0 z-50 flex h-[4.5rem] items-center ${className}`.trim()}
       style={{ '--nav-veil': 0 } as React.CSSProperties}
     >
-      <div className={`${TRAIL_RAIL} flex items-center justify-between gap-4`}>
+      <div className={`${TRAIL_RAIL} grid grid-cols-2 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]`}>
         <Link
           to={homeTo}
           aria-label="Kyle Stewart, home"
           data-intro-k-target
-          className="inline-flex items-center hover:opacity-80"
+          className="inline-flex items-center justify-self-start hover:opacity-80"
         >
           <TrailKBadge />
         </Link>
-        <ContactButton
-          email={EMAIL}
-          variant="trail"
-          triggerClassName={TRAIL_CONTACT_OUTLINE}
-        />
+        <p
+          data-intro-title-target
+          className="hidden whitespace-nowrap font-heading text-base font-medium leading-[1.3] tracking-[-0.01em] text-paper lg:block"
+        >
+          <span data-intro-name-target className="inline-block">
+            Kyle Stewart
+          </span>{' '}
+          <span
+            data-intro-sep-target
+            aria-hidden="true"
+            className="mx-1.5 inline-block opacity-55"
+          >
+            |
+          </span>{' '}
+          <span data-intro-role-target className="inline-block">
+            Senior Content Designer
+          </span>
+        </p>
+        <div className="justify-self-end">
+          <ContactButton
+            email={EMAIL}
+            variant="trail"
+            triggerClassName={TRAIL_CONTACT_OUTLINE}
+          />
+        </div>
       </div>
     </nav>
   );

@@ -332,7 +332,7 @@ body {
  * (Ramp/Uber-trailer feel without leaving Hanken Grotesk.)
  */
 .home-trail__hero-copy {
-  --hero-display-size: clamp(4.75rem, 11.5vw, 9.25rem);
+  --hero-display-size: clamp(3.5rem, 17vw, 5.5rem);
   --hero-sub-size: clamp(1.25rem, 2vw, 1.5rem);
 }
 
@@ -368,11 +368,11 @@ body {
 }
 
 /*
- * Hanken Black: L stem ~0.059em, t stem ~0.092em (crossbar at ~0.01em).
- * Pull line 2 left so stems share an edge and the t crossbar hangs out.
+ * Hanken Black: L stem ~0.059em, p stem ~0.055em — stems already share an edge
+ * (unlike the old leading t, which needed -0.033em).
  */
 .home-trail__hero-headline-line2 {
-  margin-left: -0.033em;
+  margin-left: 0;
 }
 
 /*
@@ -969,8 +969,9 @@ html.trail-intro-lock body {
   overscroll-behavior: none;
 }
 
-/* Desktop only — mobile intro leaves the nav K visible under the curtain. */
-html.trail-intro-lock:not(.trail-intro-mobile) [data-intro-k-target] {
+/* Desktop only — mobile intro leaves the nav K + title visible under the curtain. */
+html.trail-intro-lock:not(.trail-intro-mobile) [data-intro-k-target],
+html.trail-intro-lock:not(.trail-intro-mobile) [data-intro-title-target] {
   opacity: 0;
   transition: none;
 }

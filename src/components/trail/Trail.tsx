@@ -534,7 +534,7 @@ export function Trail({ edges }: { edges: Edges }) {
   const scaleRef = useRef(1);
   /** Subtracted from path Y when converting to container-local px (artboard crop on desktop). */
   const pathY0Ref = useRef(TRAIL_CROP_Y_MIN);
-  const viewport = useRef({ top: 0, height: 900, scrollTop: 0 });
+  const viewport = useRef({ top: 0, height: 900, scrollTop: 0, maxScroll: 0 });
   const [len, setLen] = useState(0);
   /** Empty until measure — never paint HIKE_FULL_PATH_D undashed on the live spine. */
   const [pathD, setPathD] = useState('');
@@ -881,7 +881,7 @@ export function Trail({ edges }: { edges: Edges }) {
     const scale = scaleRef.current;
     const pathY0 = pathY0Ref.current;
     const crNow = c.getBoundingClientRect();
-    const { scrollTop } = viewport.current;
+    const { scrollTop, maxScroll } = viewport.current;
     const targetLocal = mid - crNow.top;
     const first = pts[0];
     const last = pts[pts.length - 1];
@@ -908,6 +908,22 @@ export function Trail({ edges }: { edges: Edges }) {
       const introPx = Math.max(midAtTop - firstLocalY, 1);
       const introT = clamp01(scrollTop / introPx);
       seekY = first.y + introT * (midSeekY - first.y);
+    }
+
+    // Mirror the intro catch-up at the bottom: when the footer is shorter than
+    // half the viewport, mid-viewport stops above `last.y` even at max scroll.
+    // Smoothly absorb the shortfall over the final stretch so the tip lands on
+    // the footer edge (and Sandfly Point / footer latch fire).
+    if (maxScroll > 0) {
+      const lastLocalY = (last.y - pathY0) * scale;
+      const remaining = Math.max(0, maxScroll - scrollTop - 0.5);
+      const shortfallPx = lastLocalY - (targetLocal + remaining);
+      if (shortfallPx > 0) {
+        const outroPx = Math.max(shortfallPx * 2, height * 0.5);
+        const u = clamp01(1 - remaining / outroPx);
+        const eased = u * u * (3 - 2 * u);
+        seekY = u >= 1 ? last.y : seekY + eased * (shortfallPx / scale);
+      }
     }
 
     // Map viewport Y through the monotonic seek key so sideways/uphill snakes
@@ -1115,9 +1131,9 @@ export function Trail({ edges }: { edges: Edges }) {
     return () => ro.disconnect();
   }, [measure, update, edges, isDesktop]);
 
-  useScrollTick(containerRef, (top, height, scrollTop) => {
+  useScrollTick(containerRef, (top, height, scrollTop, maxScroll) => {
     const resized = height !== viewport.current.height || top !== viewport.current.top;
-    viewport.current = { top, height, scrollTop };
+    viewport.current = { top, height, scrollTop, maxScroll };
     if (resized) {
       measure();
       update();
@@ -1201,13 +1217,11 @@ export function Trail({ edges }: { edges: Edges }) {
                 key={card.id}
                 id={sectionId}
                 ref={setCardEl(i)}
-                // First card sits over the spine + marker so nothing from the trail paints
-                // across its face; the card's own cobalt border stroke is the only path there.
-                // Artboard height is a floor — three-line titles grow the card instead of
-                // overlapping the icon/CTA.
-                className={`absolute flex flex-col ${
-                  card.id === 'measurement-setup' ? 'z-[35]' : 'z-10'
-                }`}
+                // Cards sit over the spine + pulsing tip (z-20 / z-30) so the trail ducks
+                // cleanly behind each face instead of painting across copy; the card's own
+                // cobalt border stroke matches the spine width. Artboard height is a floor —
+                // three-line titles grow the card instead of overlapping the icon/CTA.
+                className="absolute z-[35] flex flex-col"
                 style={{
                   left: `${(card.left / ARTBOARD_W) * 100}%`,
                   top: `${((card.top - TRAIL_CROP_Y_MIN) / TRAIL_CROP_H) * 100}%`,
