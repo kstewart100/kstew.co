@@ -120,7 +120,7 @@ export function HomeTrail() {
   return (
     <main
       ref={mainRef}
-      className="home-trail relative min-w-0 bg-paper font-heading text-ink antialiased"
+      className="home-trail relative min-w-0 bg-paper font-sans text-ink antialiased"
       style={
         {
           '--trail-inline': TRAIL_INLINE_PAD,
@@ -238,7 +238,7 @@ export function HomeTrail() {
           <div className={`${TRAIL_RAIL} home-trail__hero-copy`}>
             {/* Optical hang: L stem (not glyph box) shares the logo / first-card edge. */}
             <div className="home-trail__hero-type relative max-w-full md:max-w-[min(54rem,64vw)]">
-              <h1 className="home-trail__hero-headline text-snow">
+              <h1 className="home-trail__hero-headline font-hero text-snow">
                 <span className="block whitespace-nowrap">Let&apos;s make</span>
                 <span className="block whitespace-nowrap home-trail__hero-headline-line2">
                   paths clear

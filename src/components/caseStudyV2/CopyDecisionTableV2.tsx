@@ -30,7 +30,7 @@ const tableShellClassName =
 const cardSectionClassName = 'px-4 py-4';
 
 const statusPillBaseClassName =
-  'inline-flex items-center border px-2.5 py-0.5 font-heading text-[14px] font-medium leading-normal rounded-full';
+  'inline-flex items-center border px-2.5 py-0.5 font-sans text-[14px] font-medium leading-normal rounded-full';
 
 const statusPillToneClassName = {
   rejected: 'bg-mist/60 border-mist text-ink/70',

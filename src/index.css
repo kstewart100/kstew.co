@@ -1,5 +1,5 @@
 /* --- MANAGED FONT IMPORTS START (do not edit manually) --- */
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800;900&family=Inconsolata:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800;900&family=Inconsolata:wght@400;500;600;700&family=National+Park:wght@200..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap');
 /* --- MANAGED FONT IMPORTS END --- */
 
 /* @import url() FONT IMPORTS MUST ALWAYS BE AT THE VERY TOP OF THIS FILE, ABOVE THE TAILWIND IMPORTS — DO NOT DELETE THIS COMMENT */
@@ -154,13 +154,17 @@ body {
   font-family: 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
 }
 
-.home-page .font-body,
+.home-page .font-body {
+  font-family: 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  letter-spacing: -0.02em;
+}
+
 .home-page .font-heading,
 .home-page .font-hero,
 .home-page h1,
 .home-page h2,
 .home-page h3 {
-  font-family: 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'National Park', 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
   letter-spacing: -0.02em;
 }
 
@@ -360,7 +364,7 @@ body {
 }
 
 .home-trail__hero-headline {
-  font-weight: 900;
+  font-weight: 800;
   font-size: var(--hero-display-size);
   line-height: 0.82;
   letter-spacing: -0.055em;

@@ -234,7 +234,7 @@ function CardContent({ card, inverted }: { card: TrailCardData; inverted: boolea
     <>
       <div className="flex flex-col gap-[2.4cqi]">
         <Wordmark kind={card.logo} />
-        <Title className="text-[length:max(1.4rem,6.4cqi)] font-semibold leading-[1.1] tracking-[-0.025em]">
+        <Title className="font-heading text-[length:max(1.4rem,6.4cqi)] font-semibold leading-[1.1] tracking-[-0.025em]">
           {card.title}
         </Title>
       </div>

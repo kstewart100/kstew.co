@@ -284,7 +284,7 @@ export const TrailFooter = React.forwardRef<HTMLElement, TrailFooterProps>(
         >
           {/* Same optical left hang as `.home-trail__hero-type` so L stems share an edge. */}
           <div className="home-trail__footer-content flex w-full flex-col items-start gap-10">
-            <h2 className="text-[clamp(40px,5vw,72px)] font-semibold leading-[0.95] tracking-[-0.04em]">
+            <h2 className="font-heading text-[clamp(40px,5vw,72px)] font-semibold leading-[0.95] tracking-[-0.04em]">
               Let&apos;s get out there.
             </h2>
             <div className="flex flex-wrap gap-3">

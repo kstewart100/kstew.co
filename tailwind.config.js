@@ -10,8 +10,9 @@ export default {
       fontFamily: {
         body: ['Inconsolata', 'monospace'],
         mono: ['Inconsolata', 'monospace'],
-        heading: ['Hanken Grotesk', 'Helvetica Neue', 'Arial', 'sans-serif'],
-        hero: ['Hanken Grotesk', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        sans: ['Hanken Grotesk', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        heading: ['National Park', 'Hanken Grotesk', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        hero: ['National Park', 'Hanken Grotesk', 'Helvetica Neue', 'Arial', 'sans-serif'],
       },
       borderRadius: {
         control: 'var(--shape-control)',

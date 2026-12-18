@@ -10,13 +10,13 @@ export const v2H3ClassName =
   'font-heading text-ink text-[22px] font-semibold leading-[1.2] tracking-[-0.02em] mt-6 md:mt-8';
 
 export const v2BodyClassName =
-  'font-heading text-ink/85 text-[18px] font-normal leading-[1.6]';
+  'font-sans text-ink/85 text-[18px] font-normal leading-[1.6]';
 
 export const v2ListClassName =
-  'font-heading text-ink/85 text-[18px] font-normal leading-[1.6] list-disc pl-6 space-y-2';
+  'font-sans text-ink/85 text-[18px] font-normal leading-[1.6] list-disc pl-6 space-y-2';
 
 export const v2OrderedListClassName =
-  'font-heading text-ink/85 text-[18px] font-normal leading-[1.6] list-decimal pl-6 space-y-2';
+  'font-sans text-ink/85 text-[18px] font-normal leading-[1.6] list-decimal pl-6 space-y-2';
 
 export const v2ImageClassName =
   'w-full max-w-full block h-auto my-10 md:my-12 first:mt-0 last:mb-0 rounded-2xl bg-sheet shadow-[0px_8px_16px_rgba(19,27,61,0.12)]';

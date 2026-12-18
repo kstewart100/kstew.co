@@ -15,7 +15,7 @@ const h2 = v2H2ClassName;
 const h3 = v2H3ClassName;
 
 const pillClassName =
-  'inline-flex items-center rounded-full border border-mist bg-mist/60 px-3 py-1 font-heading text-[14px] font-medium leading-normal text-ink/75';
+  'inline-flex items-center rounded-full border border-mist bg-mist/60 px-3 py-1 font-sans text-[14px] font-medium leading-normal text-ink/75';
 
 const ctaClassName =
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-cobalt px-7 py-3.5 text-base font-medium leading-[1.3] text-paper transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:opacity-90 active:scale-[0.97]';

@@ -37,7 +37,7 @@ export function FlexibleLiftCertaintyQuotes() {
             className="h-20 w-20 shrink-0 rounded-full sm:h-24 sm:w-24"
           />
           <div>
-            <p className="font-heading text-[18px] font-normal leading-relaxed text-ink sm:text-[22px]">
+            <p className="font-sans text-[18px] font-normal leading-relaxed text-ink sm:text-[22px]">
               {item.quote}
             </p>
             <footer className="mt-4 font-body text-sm italic text-ink/60">

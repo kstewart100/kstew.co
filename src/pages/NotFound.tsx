@@ -18,7 +18,7 @@ const homeCtaClassName =
 export function NotFound() {
   return (
     <div
-      className="home-trail min-h-screen min-w-0 bg-paper font-heading text-ink antialiased"
+      className="home-trail min-h-screen min-w-0 bg-paper font-sans text-ink antialiased"
       style={{ '--trail-inline': TRAIL_INLINE_PAD } as CSSProperties}
     >
       <TrailNav />

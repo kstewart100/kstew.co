@@ -6,7 +6,7 @@ import { HikeMap } from '../components/trail/HikeMap';
 /** Focused Milford Track sandbox — topo + GPS only, no homepage chrome. */
 export function Hike() {
   return (
-    <main className="home-trail min-w-0 bg-paper font-heading text-ink antialiased">
+    <main className="home-trail min-w-0 bg-paper font-sans text-ink antialiased">
       <header className="sticky top-0 z-50 flex h-14 items-center border-b border-cobalt/10 bg-paper/90 backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-[1920px] items-center justify-between gap-4 px-5 md:px-8">
           <Link

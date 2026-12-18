@@ -18,7 +18,7 @@ export function CaseStudyShellV2({ children }: CaseStudyShellV2Props) {
 
   return (
     <div
-      className="home-trail min-w-0 bg-paper font-heading text-ink antialiased"
+      className="home-trail min-w-0 bg-paper font-sans text-ink antialiased"
       style={{ '--trail-inline': TRAIL_INLINE_PAD } as CSSProperties}
     >
       <TrailNav veilTargetRef={bandRef} />

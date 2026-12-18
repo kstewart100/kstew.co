@@ -177,7 +177,7 @@ function CardContent({
     <>
       <div className="flex flex-col gap-[2.4cqi]">
         <CardMark kind={logo} />
-        <Title className="text-[length:max(1.4rem,6.4cqi)] font-semibold leading-[1.1] tracking-[-0.025em]">
+        <Title className="font-heading text-[length:max(1.4rem,6.4cqi)] font-semibold leading-[1.1] tracking-[-0.025em]">
           {title}
         </Title>
       </div>
