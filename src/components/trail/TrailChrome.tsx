@@ -11,7 +11,7 @@ import {
 } from 'framer-motion';
 
 import { ContactButton } from '../ContactButton';
-import { K_GLYPH_COBALT_URI, K_GLYPH_RECT } from './kGlyph';
+import { K_GLYPH_PATH } from './kGlyph';
 import { TRIP_LABEL_CLASS } from './trips';
 import { useScrollTick } from './useScrollTick';
 
@@ -70,7 +70,7 @@ export function TrailKBadge({
         strokeWidth={ring ? 4 : undefined}
         vectorEffect={ring ? 'non-scaling-stroke' : undefined}
       />
-      <image href={K_GLYPH_COBALT_URI} {...K_GLYPH_RECT} />
+      <path d={K_GLYPH_PATH} fill="#2F48D8" />
     </svg>
   );
 }

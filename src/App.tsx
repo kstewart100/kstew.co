@@ -79,7 +79,7 @@ function RoutePreviewMeta() {
         title={DEFAULT_PAGE_TITLE}
         description={SITE_DESCRIPTION}
         url={`${SITE_URL}/`}
-        image={absoluteUrl('/og-image.png?v=7')}
+        image={absoluteUrl('/og-image.png?v=8')}
       />
     );
   }
@@ -90,7 +90,7 @@ function RoutePreviewMeta() {
         title={`Milford Track · GPS sandbox`}
         description="Topo + Strava GPS path sandbox for the Milford Track homepage."
         url={`${SITE_URL}/v2/hike`}
-        image={absoluteUrl('/og-image.png?v=7')}
+        image={absoluteUrl('/og-image.png?v=8')}
         robots="noindex, nofollow"
       />
     );
@@ -101,7 +101,7 @@ function RoutePreviewMeta() {
       title={`Page not found — Kyle Stewart`}
       description={SITE_DESCRIPTION}
       url={`${SITE_URL}${pathname}`}
-      image={absoluteUrl('/og-image.png?v=7')}
+      image={absoluteUrl('/og-image.png?v=8')}
     />
   );
 }

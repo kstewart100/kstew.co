@@ -60,7 +60,7 @@ export const caseStudies: CaseStudy[] = [
     title: 'Exploring what’s next with tools and experiments',
     pageTitle:
       'Exploring what’s next with tools and experiments — Kyle Stewart',
-    previewImage: '/og-image.png?v=6',
+    previewImage: '/og-image.png?v=8',
     description:
       'Four tools I designed and built to explore what new AI tools can actually do. All four follow the same rules: facts first, sources named, and the decision left to me.',
   },
